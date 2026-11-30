@@ -78,11 +78,11 @@ const router = createBrowserRouter([
       {
         path: 'deckbuild',
         Component: Deckbuild,
-        loader: async () => { await requireUser(); return fetchCards('cardimgs'); },
+        loader: async () => { await requireUser(); return fetchCards('deckbuild'); },
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {
-          return <p role="status">Loading Cardview Route ...</p>;
+          return <p role="status">Loading Deck Builder ...</p>;
         },
       },
     ],
