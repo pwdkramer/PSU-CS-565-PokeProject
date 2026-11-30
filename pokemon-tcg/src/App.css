@@ -340,6 +340,7 @@
 
 .battleArena .cardWrapper {
   height: var(--card-h);
+  box-sizing: border-box;
 }
 
 .battleArena .cardWrapper.selected {
@@ -487,7 +488,7 @@
   background-color: transparent;
 }
 
-.openCardSlot.isDraggedOver {
+.isDraggedOver {
   border: 4px solid var(--accent);
 }
 

@@ -82,11 +82,17 @@ const getCards = async function getCardsFromSetData() {
 
   // reponse has evolveFrom: string, so add the evolveFromId element which is the card.id which matches that evolveFrom string
   cardData.forEach((card) => {
-    if (card.category === 'Pokemon') {
-      if (card.stage && card.stage !== 'Stage0') {
+    const {
+      category: evolveCategory,
+      stage: evolveStage = null,
+      id: evolveId,
+      evolveFrom: evolveName,
+    } = card;
+    if (evolveCategory === 'Pokemon') {
+      if (evolveStage && evolveStage !== 'Basic') {
         cardData.some((evalcard) => {
           const { id, name } = evalcard;
-          if (name === card.name) {
+          if (name === evolveName) {
             card['evolveFromId'] = id;
             return true; // early exit
           }
@@ -133,7 +139,7 @@ app.get('/api/battle', async (req, res) => {
     const cards = await getCards();
 
     return res.status(200).json({
-      payload: cards.slice(0, 60),
+      payload: cards,
     });
   } catch (error) {
     return res.status(500).json({
@@ -179,7 +185,7 @@ const getBattle = function getBattleIdAndGameContext(socket) {
 };
 
 io.on('connection', (socket) => {
-  console.log(`${socket.id}`);
+  // console.log(`${socket.id}`);
 
   socket.on('disconnect', () => {
     console.log(`${socket.id} disconnect`);

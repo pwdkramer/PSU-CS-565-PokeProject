@@ -3,32 +3,44 @@ import BattleActionsPanelEntry from './BattleActionsPanelEntry';
 import BattleActionsHealthEntry from './BattleActionsHealthEntry';
 import BattleActionsTrainerEntry from './BattleActionsTrainerEntry';
 import BattleActionsAbilityEntry from './BattleActionsAbilityEntry';
+import BattleActionsRetreatEntry from './BattleActionsRetreatEntry';
 
 export default memo(function BattleActionsPanel({
   attacks,
   selectedCard,
   onClick,
   onAbility,
+  onRetreat,
+  isInteractive,
 }) {
-  if (!selectedCard) return;
-
   const rowData = [];
 
-  if (selectedCard.category === 'Pokemon') {
+  if (selectedCard?.category === 'Pokemon') {
     rowData.push(<BattleActionsHealthEntry selected={selectedCard} />);
     rowData.push(
       ...attacks.map((attack) => {
-        return <BattleActionsPanelEntry attack={attack} onClick={onClick} />;
+        return (
+          <BattleActionsPanelEntry
+            attack={attack}
+            onClick={isInteractive ? onClick : undefined}
+          />
+        );
       }),
     );
     selectedCard.abilities &&
       rowData.push(
         <BattleActionsAbilityEntry
           ability={selectedCard.abilities[0]}
-          onAbility={onAbility}
+          onAbility={isInteractive ? onAbility : undefined}
         />,
       );
-  } else if (selectedCard.category === 'Trainer') {
+    rowData.push(
+      <BattleActionsRetreatEntry
+        selectedCard={selectedCard}
+        onRetreat={isInteractive ? onRetreat : undefined}
+      />,
+    );
+  } else if (selectedCard?.category === 'Trainer') {
     rowData.push(<BattleActionsTrainerEntry selected={selectedCard} />);
   }
 

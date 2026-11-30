@@ -2,7 +2,7 @@ const CARD_ANIMATIONS = Object.freeze({
   AttackSelf: {
     action: [
       { transform: 'translateX(20cqw)', offset: 0.25 }, // offset is % of total duration
-      { transform: 'translateX(-30cqw)', offset: 0.6 },
+      { transform: 'translateX(-50cqw)', offset: 0.6 },
       { transform: 'translateY(0)' },
     ],
     timing: {
@@ -12,8 +12,8 @@ const CARD_ANIMATIONS = Object.freeze({
   },
   AttackOpponent: {
     action: [
-      { transform: 'translateY(-40px)', offset: 0.25 }, // offset is % of total duration
-      { transform: 'translateY(+120px)', offset: 0.6 },
+      { transform: 'translateX(-20cqw)', offset: 0.25 }, // offset is % of total duration
+      { transform: 'translateX(50cqw)', offset: 0.6 },
       { transform: 'translateY(0)' },
     ],
     timing: {

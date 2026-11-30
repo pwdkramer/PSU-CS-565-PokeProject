@@ -93,8 +93,8 @@ export class GameContext {
     if (this.currentTurnMember) {
       this.currentTurnMember =
         this.currentTurnMember === this.member1Name
-          ? this.member1Name
-          : this.member2Name;
+          ? this.member2Name
+          : this.member1Name;
     }
 
     return this.turn;

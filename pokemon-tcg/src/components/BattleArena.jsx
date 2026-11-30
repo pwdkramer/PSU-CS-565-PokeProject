@@ -8,8 +8,16 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import CARD_ANIMATIONS from '../animations/cardAnimations.js';
 import socket from '../websocket/socket.js';
 import socketEvents from '../websocket/socketEvents.js';
-import { PlayerContext } from '../types/gameContext.js';
+import { GameContext } from '../types/gameContext.js';
 import Player from '../types/player.js';
+import {
+  verifyEnergyRequirement,
+  getStage,
+  checkForWeakness,
+  checkForResistance,
+} from '../types/RawCard.js';
+
+const STARTINGHANDSIZE = 100;
 
 export default function BattleArena() {
   const { data, error } = useLoaderData();
@@ -18,9 +26,11 @@ export default function BattleArena() {
   const deck = data;
 
   const cardRefs = useRef(new Map());
+  const oppCardRefs = useRef(new Map());
 
   const [turnBtnText, setTurnBtnText] = useState('End Turn');
   const [matchMakingStatus, setMatchMakingStatus] = useState('searching');
+  const [turnCount, setTurnCount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [selected, setSelected] = useState(null);
   const [opponentBench, setOpponentBench] = useState(
@@ -31,8 +41,8 @@ export default function BattleArena() {
   );
   const [selfActive, setSelfActive] = useState(getPlaceholder(1, 'selfActive'));
   const [selfBench, setSelfBench] = useState(getPlaceholder(5, 'selfBench'));
-  const [selfHand, setSelfHand] = useState(deck.slice(0, 7));
-  const [selfDeck, setSelfDeck] = useState(deck.slice(7));
+  const [selfHand, setSelfHand] = useState(deck?.slice(0, STARTINGHANDSIZE));
+  const [selfDeck, setSelfDeck] = useState(deck?.slice(STARTINGHANDSIZE));
   const [selfDiscard, setSelfDiscard] = useState([]);
   const [history, setHistory] = useState([]);
   const [battleActions, setBattleActions] = useState([]);
@@ -46,13 +56,14 @@ export default function BattleArena() {
     socket.emit(socketEvents.matchMakeRequest);
     socket.on(socketEvents.matchStart, () => setMatchMakingStatus('battle'));
     socket.on(socketEvents.battleStart, async (opponentContext) => {
-      const flippingCards = [cardRefs.current.get(opponentContext.attacker.id)];
+      const flippingCards = [
+        oppCardRefs.current.get(opponentContext.attacker.instanceId),
+      ];
       opponentContext.bench.forEach((card) => {
         if (card.id.startsWith('base')) {
-          flippingCards.push(cardRefs.current.get(card.id));
+          flippingCards.push(oppCardRefs.current.get(card.instanceId));
         }
       });
-      console.log(flippingCards);
 
       let animation = CARD_ANIMATIONS.CardFlipP1;
 
@@ -84,9 +95,26 @@ export default function BattleArena() {
       isMyTurn
         ? setTurnBtnText('End Turn')
         : setTurnBtnText('Awaiting Opponent');
+      console.log('into yourturn');
+      setTurnCount((prev) => prev + 1);
+      if (isMyTurn) {
+        drawCard();
+      }
     });
   }, []);
 
+  const drawCard = useCallback(() => {
+    setSelfDeck((prev) => {
+      if (prev.length === 0) return prev;
+
+      const [topCard, ...remainingDeck] = prev;
+      setSelfHand((prevHand) => {
+        return [...prevHand, topCard];
+      });
+
+      return remainingDeck;
+    });
+  }, []);
   const updatePlayer = () => {
     player.current = new Player(
       selfActive[0],
@@ -103,6 +131,13 @@ export default function BattleArena() {
       cardRefs.current.delete(id);
     }
   }, []);
+  const registerOpponentRef = useCallback((id, node) => {
+    if (node) {
+      oppCardRefs.current.set(id, node);
+    } else {
+      oppCardRefs.current.delete(id);
+    }
+  }, []);
   const onActiveClickHandler = useCallback((card) => {
     setBattleActions(card.attacks);
     setSelected(card);
@@ -112,69 +147,132 @@ export default function BattleArena() {
     setBattleActions(card.attacks);
     setSelected(card);
   }, []);
+  const onHandClickHandler = useCallback((card) => {
+    const cardType = card.category; // only trainer cards can be played from hand
+    if (cardType === 'Trainer') {
+      setBattleActions(card.effect);
+      setSelected(card);
+    }
+  });
+  const onRetreatClickHandler = useCallback((id) => {
+    console.log('retreated called on', id);
+  });
   const onAbilityClickHandler = useCallback(
     async (ability) => {},
     [selected, isAnimating],
   );
   const onAttackClickHandler = useCallback(
     async (attack) => {
-      if (isAnimating || !selected) {
-        return;
-      }
-      console.log(selected, selfActive);
-      if (selected.id !== selfActive[0].id) {
-        return;
-      }
+      if (isAnimating || !selected) return;
+      if (selfActive[0].category === 'placeholder') return;
+      if (selected.id !== selfActive[0].id) return;
+      if (opponentActive[0].category === 'placeholder') return;
 
       // need to validate attack is possible and websocket to server!
+      const { attachedEnergy, name, instanceId } = selected;
+      const {
+        name: opponentName,
+        id: opponentId,
+        instanceId: oppInstanceId,
+      } = opponentActive[0];
+      const { name: attackName, damage, cost, effect, parsed } = attack;
+
+      // verify enough energy and of correc type is attached
+      if (!verifyEnergyRequirement(attachedEnergy, cost)) return;
+      const isCriticalHit = checkForWeakness(selfActive[0], opponentActive[0]); // x2 damage
+      const resistanceModifier = checkForResistance(
+        selfActive[0],
+        opponentActive[0],
+      ); // returns value: eg -30
       // then, if successful:
-
-      const attackingCard = cardRefs.current.get(selected.id);
-      setIsAnimating(true);
-      const animation = CARD_ANIMATIONS.AttackSelf;
-
-      attackingCard.animate(animation.action, animation.timing);
-
-      await animation.finished;
-
-      if (selected) {
-        const damageMetric = attack.damage ? attack.damage : 'No';
-        setHistory((prev) => {
-          return [
-            ...prev,
-            {
-              text: `${selected.name}: Attack using ${attack.name} for ${damageMetric} damage`,
-              timestamp: Date.now(),
-              historyType: 'self',
-            },
-          ];
-        });
+      let totalDamage = damage;
+      if (totalDamage) {
+        totalDamage = isCriticalHit && totalDamage * 2;
+        totalDamage += resistanceModifier;
       }
+
+      const attackingCard = cardRefs.current.get(instanceId); // actual <Card/> component
+      const defendingCard = oppCardRefs.current.get(oppInstanceId);
+
+      setIsAnimating(true);
+
+      const animation = CARD_ANIMATIONS.AttackSelf;
+      const attackAnimation = attackingCard.animate(
+        animation.action,
+        animation.timing,
+      );
+      await attackAnimation.finished;
+
+      const defendingAnimation = CARD_ANIMATIONS.DamagedOpponent;
+      const defendAnimation = defendingCard.animate(
+        defendingAnimation.action,
+        defendingAnimation.timing,
+      );
+      await defendAnimation.finished;
+
+      setHistory((prev) => {
+        return [
+          ...prev,
+          {
+            text: `${name}: Attack using ${attackName} for ${totalDamage ?? 'No'} damage to ${opponentName}`,
+            timestamp: Date.now(),
+            historyType: 'self',
+          },
+        ];
+      });
 
       setIsAnimating(false);
     },
-    [selected, isAnimating],
+    [selected, isAnimating, selfActive, opponentActive],
   );
   const onCardDrop = useCallback(
     (movingId, replacedId) => {
-      const hand = selfHand.find((card) => card.id === movingId);
-      const active = selfActive.find((card) => card.id === movingId);
-      const bench = selfBench.find((card) => card.id === movingId);
+      let nextHand = selfHand;
+      let nextActive = selfActive;
+      let nextBench = selfBench;
+
+      const hand = nextHand.find((card) => card.id === movingId);
+      const active = nextActive.find((card) => card.id === movingId);
+      const bench = nextBench.find((card) => card.id === movingId);
       const movingCard = hand ?? active ?? bench;
 
       if (!movingCard) return;
+
+      const replacedActive = nextActive.find((card) => card.id === replacedId);
+      const replacedBench = nextBench.find((card) => card.id === replacedId);
+      const replaceCard = replacedActive ?? replacedBench;
+
+      if (!replaceCard) return;
 
       // prevent dropping on self
       if (hand && hand.id === replacedId) return;
       if (active && active.id === replacedId) return;
       if (bench && bench.id === replacedId) return;
 
-      let nextHand = selfHand;
-      let nextActive = selfActive;
-      let nextBench = selfBench;
+      const movingCardType = movingCard.category;
+      const replacedCardType = replaceCard.category;
 
-      // remove moving card from correct place
+      if (movingCardType === 'Trainer') return; // don't drop trainer cards, they play from hand
+      if (movingCardType === 'Energy' && replacedCardType === 'placeholder')
+        return; // energy can only be played on a pokemon
+      if (
+        movingCardType === 'Pokemon' &&
+        replacedCardType === 'Pokemon' &&
+        movingCard.evolveFromId !== replaceCard.id
+      ) {
+        return; // need to verify that the moving card is an immediate evolve of current card
+      }
+      if (
+        movingCardType === 'Pokemon' &&
+        replacedCardType === 'placeholder' &&
+        getStage(movingCard) > 0 &&
+        hand
+      ) {
+        return; // only basic types can go in the empty slots from hand
+      }
+
       if (hand) {
+        // remove moving card from correct place
         // hand gets smaller
         nextHand = selfHand.filter((card) => card.id !== movingId);
       } else if (active) {
@@ -190,12 +288,36 @@ export default function BattleArena() {
       }
 
       // insert moving card to correct place
-      if (replacedId.startsWith('selfBench')) {
+      if (movingCardType === 'Energy') {
+        replaceCard.attachedEnergy.push(movingCard);
+      } else if (replacedId.startsWith('selfBench')) {
+        // replacing an empty slot
         const replacedIndex = Number(replacedId.replace('selfBench', ''));
         nextBench = nextBench.with(replacedIndex, movingCard);
       } else if (replacedId.startsWith('selfActive')) {
+        // replacing an empty slot
         const replacedIndex = Number(replacedId.replace('selfActive', ''));
         nextActive = nextActive.with(replacedIndex, movingCard);
+      } else if (
+        movingCardType === 'Pokemon' &&
+        replacedCardType === 'Pokemon'
+      ) {
+        // evolve, so keep energy cards
+        movingCard.attachedEnergy.push(...replaceCard.attachedEnergy);
+
+        nextActive = nextActive.map((card) => {
+          if (card.id === replacedId) {
+            return movingCard;
+          }
+          return card;
+        });
+
+        nextBench = nextBench.map((card) => {
+          if (card.id === replacedId) {
+            return movingCard;
+          }
+          return card;
+        });
       }
 
       // update react state
@@ -215,18 +337,19 @@ export default function BattleArena() {
     },
     [selfHand, selfBench, selfActive, selected],
   );
-  const endTurnClickHandler = () => {
+  const endTurnClickHandler = useCallback(() => {
     setTurnBtnText((prev) => {
       if (prev === 'End Turn') return 'Awaiting Opponent';
       return 'End Turn';
     });
+    setTurnCount((prev) => prev + 1);
     updatePlayer();
     socket.emit(socketEvents.turnEnd, player.current);
-  };
-  const cancelSearchHandler = () => {
+  });
+  const cancelSearchHandler = useCallback(() => {
     socket.emit(socketEvents.matchMakeCancel);
     setMatchMakingStatus('battle'); // TEMPORARY!
-  };
+  });
 
   if (error) {
     return (
@@ -249,7 +372,7 @@ export default function BattleArena() {
         <CardContainer
           cards={opponentBench}
           selectedCardId={selected?.id}
-          registerCardRef={registerCardRef}
+          registerCardRef={registerOpponentRef}
           id="opponentBench"
         />
 
@@ -259,7 +382,7 @@ export default function BattleArena() {
           <CardContainer
             cards={opponentActive}
             selectedCardId={selected?.id}
-            registerCardRef={registerCardRef}
+            registerCardRef={registerOpponentRef}
             id="opponentActive"
           />
           <img id="arenaIcon" src="battle-arena.jpg" />
@@ -280,6 +403,7 @@ export default function BattleArena() {
             canDrop={isBoardInteractive}
             onCardClick={onActiveClickHandler}
             onCardDrop={onCardDrop}
+            onRetreat={onRetreatClickHandler}
           />
         </section>
 
@@ -288,6 +412,7 @@ export default function BattleArena() {
           selectedCard={selected}
           onClick={onAttackClickHandler}
           onAbility={onAbilityClickHandler}
+          isInteractive={isBoardInteractive && turnCount >= 2}
         />
 
         <CardContainer
@@ -306,6 +431,7 @@ export default function BattleArena() {
           id="selfHand"
           visibleCount={8}
           draggable={isBoardInteractive}
+          onCardClick={onHandClickHandler}
         />
       </div>
     );

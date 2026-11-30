@@ -6,6 +6,8 @@ import Deckbuild from './components/Deckbuild';
 import BattleArena from './components/BattleArena';
 import shuffle from './helpers/shuffle.js';
 import ErrorPage from './components/ErrorPage.jsx';
+import { buildRawCard } from './types/RawCard.js';
+
 import './App.css';
 
 // internal routes sent to server.js
@@ -24,7 +26,7 @@ const parseData = async function parseAnyRawHttpData(dataType, data) {
   if (dataType === 'battleArena') {
     const [shuffleCount, shuffled] = await shuffle(data, true);
 
-    return shuffled;
+    return shuffled.map((card) => buildRawCard(card));
   }
 
   return data;

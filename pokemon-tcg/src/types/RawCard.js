@@ -52,6 +52,7 @@ class BaseCard {
   image = '';
   localId = '';
   rarity = '';
+  instanceId = ''; // unique value for all cards
 
   constructor(rawData) {
     ({
@@ -60,7 +61,10 @@ class BaseCard {
       image: this.image,
       localId: this.localId,
       rarity: this.rarity,
+      instanceId: this.instanceId,
     } = rawData);
+
+    this.instanceId ??= crypto.randomUUID();
   }
 
   isPokemonCard() {
@@ -85,10 +89,13 @@ export class RawPokemonCard extends BaseCard {
   name = '';
   hp = 0;
 
+  retreat = 1;
+
   types = [];
   abilities = [];
   attacks = [];
   weaknesses = [];
+  resistances = [];
 
   attachedEnergy = []; // energy cards
   statuses = [];
@@ -105,24 +112,23 @@ export class RawPokemonCard extends BaseCard {
     ({
       name: this.name,
       hp: this.hp,
-      types: this.types,
+      types: this.types = [],
       abilities: this.abilities,
       attacks: this.attacks,
-      weaknesses: this.weaknesses,
+      weaknesses: this.weaknesses = [],
+      resistances: this.resistances = [],
+      retreat: this.retreat,
     } = rawData);
+
+    this.types = rawData.types ?? [];
+    this.weaknesses = rawData.weaknesses ?? [];
+    this.resistances = rawData.resistances ?? [];
 
     this.attachedEnergy = []; // energy cards
     this.statuses = [];
 
     this.setupAttacks();
     this.setupAbilities();
-  }
-
-  get stage() {
-    // returns a string to mimick the raw card json
-    // use getStage() method for integer representation
-    const intStage = this.stage;
-    return intStage === 0 ? 'Basic' : `stage${intStage}`;
   }
 
   setupAttacks() {
@@ -145,38 +151,6 @@ export class RawPokemonCard extends BaseCard {
       ability['parsed'] = parsedAbility;
       return ability;
     });
-  }
-
-  isEvolved() {
-    return this.stage > 0;
-  }
-
-  getStage() {
-    return this.stage ?? 0;
-  }
-
-  getAttachedEnergy() {
-    return this.attachedEnergy;
-  }
-
-  getStatusEffects() {
-    return this.statuses;
-  }
-
-  hasPokemonPower() {
-    return this.abilities ? true : false;
-  }
-
-  canUsePokemonPower() {
-    // blocked if asleep, confused, or paralyzed
-    if (!this.hasPokemonPower()) return false;
-
-    const current = this.getStatusEffects();
-    return (
-      !current.includes(statusEffects.sleep) &&
-      !current.includes(statusEffects.confused) &&
-      !current.includes(statusEffects.paralyze)
-    );
   }
 }
 
@@ -206,11 +180,13 @@ export class RawTrainerCard extends BaseCard {
 export class RawEnergyCard extends BaseCard {
   name = '';
   energyType = ''; // Base or Special (only base1-96)
+  shortName = ''; // trimmed off the ' Energy' part for xomparison across other metrics
 
   constructor(rawData) {
     super(rawData);
 
     ({ name: this.name, energyType: this.energyType } = rawData);
+    this.shortName = this.name.replace(' Energy', '');
   }
 }
 
@@ -218,10 +194,117 @@ export const buildRawCard = function buildRawCardFromHttpData(rawData) {
   const { category } = rawData;
   switch (category) {
     case 'Pokemon':
-      return new RawPokemonCard(rawData);
+      return JSON.parse(JSON.stringify(new RawPokemonCard(rawData))); // turns out having methods attached to obj doesn't work well with react
     case 'Trainer':
-      return new RawTrainerCard(rawData);
+      return JSON.parse(JSON.stringify(new RawTrainerCard(rawData)));
     case 'Energy':
-      return new RawEnergyCard(rawData);
+      return JSON.parse(JSON.stringify(new RawEnergyCard(rawData)));
   }
+};
+
+export const hasPokemonPower = (card) => {
+  return card.abilities ? true : false;
+};
+
+export const canUsePokemonPower = (card) => {
+  // blocked if asleep, confused, or paralyzed
+
+  if (!hasPokemonPower(card)) return false;
+
+  const current = card.statuses;
+  return (
+    !current.includes(statusEffects.sleep) &&
+    !current.includes(statusEffects.confused) &&
+    !current.includes(statusEffects.paralyze)
+  );
+};
+
+export const getStage = (card) => {
+  // return integer representation
+  if (card.category !== 'Pokemon') return 0;
+  if (card.stage === 'Basic') return 0;
+  return Number(card.stage.replace('Stage', ''));
+};
+
+export const verifyEnergyRequirement = (energy, cost) => {
+  // cost comes as 'Water' while energy.name = 'Water Energy'
+  // cost of type Colorless is satisfied by any energy card
+  let isValid = true;
+  const ehistogram = {};
+  energy.forEach(({ shortName }) => {
+    if (shortName === 'Double Colorless') {
+      const newName = 'Colorless';
+      Object.hasOwn(ehistogram, newName)
+        ? (ehistogram[newName] += 2)
+        : (ehistogram[newName] = 2);
+    } else {
+      Object.hasOwn(ehistogram, shortName)
+        ? (ehistogram[shortName] += 1)
+        : (ehistogram[shortName] = 1);
+    }
+  });
+
+  const chistogram = {};
+  cost.forEach((e) => {
+    Object.hasOwn(chistogram, e) ? (chistogram[e] += 1) : (chistogram[e] = 1);
+  });
+
+  Object.entries(chistogram).forEach(([key, value]) => {
+    if (key !== 'Colorless') {
+      const valid = Object.hasOwn(ehistogram, key)
+        ? ehistogram[key] >= value
+        : false;
+
+      valid && (ehistogram[key] -= value);
+
+      isValid &&= valid;
+    }
+  });
+
+  console.log(chistogram, ehistogram);
+
+  if (isValid && Object.hasOwn(chistogram, 'Colorless')) {
+    // now check for colorless requirement (any card that's left over)
+    const sum = Object.entries(ehistogram).reduce((acc, [key, value]) => {
+      return acc + value;
+    }, 0);
+
+    isValid &&= sum >= chistogram['Colorless'];
+  }
+
+  return isValid;
+};
+
+export const checkForWeakness = (attacker, defender) => {
+  const { types = [] } = attacker;
+  const { weaknesses = [] } = defender;
+
+  // all weakness imply 2x damage
+  return types.some((type) => {
+    return weaknesses.some(({ type: weak }) => {
+      if (type === weak) {
+        return true;
+      }
+      return false;
+    });
+  });
+};
+
+export const checkForResistance = (attacker, defender) => {
+  const { types = [] } = attacker;
+  const { resistances = [] } = defender;
+
+  // resistances have a value param that is a string of damage change: eg "-30"
+  let resistAmount = 0;
+  const hasResitance = types.some((type) => {
+    return resistances.some(({ type: resist, value }) => {
+      if (type === resist) {
+        resistAmount = Number(value);
+        return true;
+      }
+      return false;
+    });
+  });
+
+  return resistAmount;
 };
