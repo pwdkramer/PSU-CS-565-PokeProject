@@ -8,13 +8,15 @@ export default class Player {
   hand = []; // cards in hand
   deck = []; // cards in deck (to be drawn)
   discard = []; // cards in discard pile
+  selected = null;
 
-  constructor(active = null, bench = [], hand = [], deck = [], discard = []) {
+  constructor(active = null, bench = [], hand = [], deck = [], discard = [], selected = null) {
     this.active = structuredClone(active ?? null);
     this.bench = structuredClone(bench ?? []);
     this.hand = structuredClone(hand ?? []);
     this.deck = structuredClone(deck ?? []);
     this.discard = structuredClone(discard ?? []);
+    this.selected = structuredClone(selected ?? null);
   }
 
   static copy(other) {
@@ -24,6 +26,7 @@ export default class Player {
       structuredClone(other.hand),
       structuredClone(other.deck),
       structuredClone(other.discard),
+      structuredClone(other.selected),
     );
   }
 

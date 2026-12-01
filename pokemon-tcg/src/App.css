@@ -200,6 +200,7 @@
   transform-origin: center center;
   transition: transform 0.3s ease-in-out;
   background-color: #ababab;
+  position: relative;
 }
 
 .cardWrapper:hover {
@@ -207,6 +208,47 @@
   transform: scale(2);
   margin-top: auto;
   margin-bottom: auto;
+}
+
+.damageCountersWrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+}
+
+.damageCounter {
+  width: 8%; /* max is 12 so this will fit */
+  aspect-ratio: 1 / 1;
+  object-fit: cover; /* prevent stretching */
+}
+
+.statusEffectsWrapper {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+}
+
+.statusBadge {
+  width: fit-content;
+  height: fit-content;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid black;
+  padding: 1px 2px 1px 2px;
+  font-weight: bold;
+  font-size: 0.4rem;
+  text-align: center;
+  line-height: 1;
 }
 
 .selectable {

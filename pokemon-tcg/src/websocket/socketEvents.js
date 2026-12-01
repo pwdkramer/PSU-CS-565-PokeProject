@@ -8,6 +8,9 @@ const socketEvents = Object.freeze({
   contextUpdate: 'context update',
   turnEnd: 'turn end',
   yourTurn: 'your turn',
+  attack: 'attack',
+  ability: 'ability',
+  trainer: 'trainer',
 });
 
 export default socketEvents;

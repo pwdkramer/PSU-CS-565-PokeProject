@@ -1,5 +1,7 @@
 import { randGenInt } from '../helpers/randGen.js';
+import Player from './player.js';
 
+// less info than Player so that the FE doesn't get hidden info
 export class PlayerContext {
   attacker = null;
   bench = [];
@@ -49,8 +51,8 @@ export class GameContext {
   member2Name = '';
   currentTurnMember = null; // which member name's turn it currently is
 
-  member1Data = new PlayerContext();
-  member2Data = new PlayerContext();
+  member1Data = null; // Player instances
+  member2Data = null;
 
   areCardsVisible = false;
 
@@ -71,19 +73,19 @@ export class GameContext {
     this.member1Name = member1Name ?? '';
     this.member2Name = member2Name ?? '';
 
-    this.member1Data = member1Data ?? new PlayerContext();
-    this.member2Data = member2Data ?? new PlayerContext();
+    this.member1Data = member1Data ?? new Player();
+    this.member2Data = member2Data ?? new Player();
 
     this.areCardsVisible = turn > 1; // cards hidden until turn 2, each half turn is a single turn
 
     this.currentTurnMember = null;
   }
 
-  setPlayerData(memberName, playerContext) {
+  setPlayerData(memberName, player) {
     if (memberName === this.member1Name) {
-      this.member1Data = playerContext;
+      this.member1Data = player;
     } else if (memberName === this.member2Name) {
-      this.member2Data = playerContext;
+      this.member2Data = player;
     }
   }
 
@@ -117,5 +119,17 @@ export class GameContext {
     return this.currentTurnMember === this.member1Name
       ? this.member2Name
       : this.member1Name;
+  }
+
+  get player() {
+    return this.currentTurnMember === this.member1Name
+      ? this.member1Data
+      : this.member2Data;
+  }
+
+  get opponent() {
+    return this.currentTurnMember === this.member1Name
+      ? this.member2Data
+      : this.member1Data;
   }
 }

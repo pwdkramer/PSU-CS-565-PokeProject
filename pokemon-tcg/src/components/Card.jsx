@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import costIconLookup from '../helpers/iconLookups.js';
+import { STATUS_BADGE_STYLES } from '../types/actions.js';
 
 export default function Card({
   id,
@@ -15,6 +17,8 @@ export default function Card({
   onDragEnd,
   canDrop = false,
   onCardDrop,
+  damageCounters = 0,
+  statusEffects = [],
 }) {
   // onCardDrop used for evolve, moving, adding energy
   const [isDragOver, setDragOver] = useState(false);
@@ -58,6 +62,44 @@ export default function Card({
     />
   );
 
+  const damageCounterOverlay =
+    damageCounters === 0 ? (
+      <span></span>
+    ) : (
+      <span className="damageCountersWrapper">
+        {Array.from({ length: damageCounters }, (_, i) => {
+          return (
+            <img
+              className="damageCounter"
+              src={costIconLookup['DamageCounter']}
+              alt={`Damage Icon Number: ${i}`}
+              loading="lazy"
+              draggable={false}
+            />
+          );
+        })}
+      </span>
+    );
+
+  const statusEffectsOverlay =
+    statusEffects.length === 0 ? (
+      <span></span>
+    ) : (
+      <span className="statusEffectsWrapper">
+        {statusEffects.map(({ name }) => {
+          const { backgroundColor, color, text } = STATUS_BADGE_STYLES[name];
+          return (
+            <span
+              className="statusBadge"
+              style={{ backgroundColor: backgroundColor, color: color }}
+            >
+              {text}
+            </span>
+          );
+        })}
+      </span>
+    );
+
   const classes = ['cardWrapper'];
   selected && classes.push('selected');
   isDragOver && classes.push('isDraggedOver');
@@ -92,6 +134,8 @@ export default function Card({
       ) : (
         cardImage
       )}
+      {damageCounterOverlay}
+      {statusEffectsOverlay}
     </li>
   );
 }

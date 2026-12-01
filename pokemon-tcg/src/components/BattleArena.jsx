@@ -10,12 +10,11 @@ import socket from '../websocket/socket.js';
 import socketEvents from '../websocket/socketEvents.js';
 import { GameContext } from '../types/gameContext.js';
 import Player from '../types/player.js';
+import { verifyEnergyRequirement, getStage } from '../types/RawCard.js';
 import {
-  verifyEnergyRequirement,
-  getStage,
   checkForWeakness,
   checkForResistance,
-} from '../types/RawCard.js';
+} from '../helpers/damageUtils.js';
 
 const STARTINGHANDSIZE = 100;
 
@@ -49,7 +48,7 @@ export default function BattleArena() {
   const [battleAbility, setBattleAbility] = useState({});
 
   const player = useRef(
-    new Player(selfActive[0], selfBench, selfHand, selfDeck, selfDiscard),
+    new Player(selfActive[0], selfBench, selfHand, selfDeck, selfDiscard, null),
   );
 
   useEffect(() => {
@@ -101,6 +100,140 @@ export default function BattleArena() {
         drawCard();
       }
     });
+    socket.on(socketEvents.attack, (myContext, theirContext, history) => {
+      console.log(history);
+
+      setSelfActive([myContext.attacker]);
+      setSelfBench(myContext.bench);
+      setOpponentActive([theirContext.attacker]);
+      setOpponentBench(theirContext.bench);
+
+      const { attackName, actions, historyType } = history;
+
+      setHistory((prev) => {
+        return [
+          ...prev,
+          ...actions.map((action) => {
+            switch (action.type) {
+              case 'damageAction': {
+                const {
+                  attacker,
+                  defender,
+                  damage,
+                  isCriticalHit,
+                  resistanceModifier,
+                } = action;
+                return {
+                  text: `${attacker}: attacks using ${attackName} for ${damage === 0 ? 'No' : damage} damage to ${defender}`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              case 'coinFlipAction': {
+                const { attacker, success } = action;
+                return {
+                  text: `${attacker}: flips a coin ... it's a ${success ? 'SUCCESS' : 'FAIL'}`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              case 'coinDamageAction': {
+                const {
+                  attacker,
+                  defender,
+                  successCount,
+                  damage,
+                  totalFlips,
+                  isCriticalHit,
+                  resistanceModifier,
+                } = action;
+
+                return {
+                  text: `${attacker}: flips ${totalFlips} coin ... ${successCount} succeed! ${attacker} attacks using ${attackName} for ${damage === 0 ? 'No' : damage} damage to ${defender}`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              case 'statusAction': {
+                const { defender, name } = action;
+                return {
+                  text: `${defender} now has status effect: ${name}!`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              case 'discardEnergyAction': {
+                const { victim, energyRemoved } = action;
+                return {
+                  text: `${victim} looses ${energyRemoved} energy`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              case 'benchSwap': {
+                const { success, attacker, swap, with: swap2 } = action;
+                const postfix = success
+                  ? `Success! ${swap} swapped with ${swap2}`
+                  : 'Failed';
+                return {
+                  text: `${attackName} attempts to swap defender with bench ... ${postfix}`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              case 'damageCounterMultiplier': {
+                const {
+                  attacker,
+                  defender,
+                  counterSrc,
+                  extraDamage,
+                  counterCount,
+                  damage,
+                  isCriticalHit,
+                  resistanceModifier,
+                } = action;
+
+                return {
+                  text: `${attacker}: attacks using ${attackName} for ${extraDamage === 0 ? 'No' : extraDamage} extra damage due to the ${counterCount} damage counters on ${counterSrc} for a total of ${damage === 0 ? 'No' : damage} damage to ${defender}`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              case 'changeAttributeAction': {
+                const { victim, attribute, to } = action;
+                return {
+                  text: `${victim}: uses ${attackName} ... its ${attribute} is changed to ${to}`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              case 'extraEnergyDamage': {
+                const {
+                  attacker,
+                  defender,
+                  extraDamage,
+                  damage,
+                  isCriticalHit,
+                  resistanceModifier,
+                } = action;
+                return {
+                  text: `${attacker}: uses ${attackName} for ${extraDamage === 0 ? 'No' : extraDamage} extra damage due to extra attached energy for a total of ${damage === 0 ? 'No' : damage} damage to ${defender}`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+              default: {
+                return {
+                  text: `Not Implemented Yet`,
+                  timestamp: Date.now(),
+                  historyType: historyType,
+                };
+              }
+            }
+          }),
+        ];
+      });
+    });
   }, []);
 
   const drawCard = useCallback(() => {
@@ -122,6 +255,7 @@ export default function BattleArena() {
       selfHand,
       selfDeck,
       selfDiscard,
+      selected,
     );
   };
   const registerCardRef = useCallback((id, node) => {
@@ -179,6 +313,10 @@ export default function BattleArena() {
 
       // verify enough energy and of correc type is attached
       if (!verifyEnergyRequirement(attachedEnergy, cost)) return;
+
+      updatePlayer();
+      socket.emit(socketEvents.attack, player.current, attack);
+
       const isCriticalHit = checkForWeakness(selfActive[0], opponentActive[0]); // x2 damage
       const resistanceModifier = checkForResistance(
         selfActive[0],
@@ -210,6 +348,7 @@ export default function BattleArena() {
       );
       await defendAnimation.finished;
 
+      /*
       setHistory((prev) => {
         return [
           ...prev,
@@ -220,6 +359,7 @@ export default function BattleArena() {
           },
         ];
       });
+      */
 
       setIsAnimating(false);
     },
@@ -332,6 +472,7 @@ export default function BattleArena() {
         nextHand,
         selfDeck,
         selfDiscard,
+        selected,
       );
       socket.emit(socketEvents.battleUpdate, player.current);
     },

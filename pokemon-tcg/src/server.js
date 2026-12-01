@@ -10,6 +10,7 @@ import shuffle from './helpers/shuffle.js';
 import { GameContext, PlayerContext } from './types/gameContext.js';
 import Player from './types/player.js';
 import { randGenInt } from './helpers/randGen.js';
+import { ATTACK_EFFECTS } from './types/attacks.js';
 
 // footer reference: <a target="_blank" href="https://icons8.com/icon/8gTxcIoC22Bp/pokemonball">Pokemonball</a> icon by <a target="_blank" href="https://icons8.com">Icons8</a>
 // <a target="_blank" href="https://icons8.com/icon/45657/up-arrow">Up Arrow</a> icon by <a target="_blank" href="https://icons8.com">Icons8</a>
@@ -236,12 +237,16 @@ io.on('connection', (socket) => {
       gameContext.turn < 2 ? playerContext.obfuscate() : playerContext;
     socket.to(battleId).emit(socketEvents.contextUpdate, payload); // broadcast to room except for self
   });
-  socket.on(socketEvents.turnEnd, async (player) => {
+  socket.on(socketEvents.turnEnd, async (playerJson) => {
     const [battleId, gameContext] = getBattle(socket);
     if (!battleId) return;
     if (!gameContext) return;
 
     const newTurn = gameContext.incrementTurn();
+
+    const player = Player.copy(playerJson); // so methods are available
+    gameContext.setPlayerData(socket.id, player);
+    ACTIVEBATTLES.set(battleId, gameContext); // store actual state
 
     if (newTurn === 2) {
       // then prelim is over, time to start battle
@@ -265,6 +270,58 @@ io.on('connection', (socket) => {
       io.to(gameContext.currentPlayer).emit(socketEvents.yourTurn, true);
       io.to(gameContext.nextPlayer).emit(socketEvents.yourTurn, false);
     }
+  });
+  socket.on(socketEvents.attack, async (playerJson, attackJson) => {
+    const [battleId, gameContext] = getBattle(socket);
+    if (!battleId) return;
+    if (!gameContext) return;
+    if (!playerJson.selected) return;
+
+    const player = Player.copy(playerJson); // so methods are available
+    gameContext.setPlayerData(socket.id, player);
+
+    // attack has already been verified to have necessary energy
+    const attackDetails = ATTACK_EFFECTS[player.selected.id]?.[attackJson.name];
+
+    const attackResult = [];
+    if (attackDetails) {
+      attackResult.push(
+        ...attackDetails.map((action) => {
+          const result = action.execute(gameContext);
+          return result;
+        }),
+      );
+    }
+
+    const history = attackResult.flat(Infinity);
+    ACTIVEBATTLES.set(battleId, gameContext); // store actual state
+
+    io.to(gameContext.member1Name).emit(
+      socketEvents.attack,
+      gameContext.member1Data.getPlayerContext(),
+      gameContext.member2Data.getPlayerContext(),
+      {
+        historyType:
+          gameContext.member1Name === gameContext.currentPlayer
+            ? 'self'
+            : 'opponent',
+        actions: history,
+        attackName: attackJson.name,
+      },
+    );
+    io.to(gameContext.member2Name).emit(
+      socketEvents.attack,
+      gameContext.member2Data.getPlayerContext(),
+      gameContext.member1Data.getPlayerContext(),
+      {
+        historyType:
+          gameContext.member2Name === gameContext.currentPlayer
+            ? 'self'
+            : 'opponent',
+        actions: history,
+        attackName: attackJson.name,
+      },
+    );
   });
 });
 

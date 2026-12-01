@@ -14,6 +14,7 @@ const costIconLookup = Object.freeze({
   'Fighting Energy': 'costIcons/Fighting-attack.png',
   'Water Energy': 'costIcons/Water-attack.png',
   'Double Colorless Energy': 'costIcons/Colorless-attack.png',
+  DamageCounter: 'TCGP_Coin_Poké_Ball.png',
 });
 
 export default costIconLookup;

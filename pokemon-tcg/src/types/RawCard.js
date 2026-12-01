@@ -88,6 +88,8 @@ export class RawPokemonCard extends BaseCard {
 
   name = '';
   hp = 0;
+  maxhp = 0;
+  damageCounters = 0;
 
   retreat = 1;
 
@@ -98,7 +100,7 @@ export class RawPokemonCard extends BaseCard {
   resistances = [];
 
   attachedEnergy = []; // energy cards
-  statuses = [];
+  statuses = []; // {name: 'poison', turnsRemaining: 1}
 
   constructor(rawData) {
     // only keep info we need
@@ -119,6 +121,9 @@ export class RawPokemonCard extends BaseCard {
       resistances: this.resistances = [],
       retreat: this.retreat,
     } = rawData);
+
+    this.maxhp = this.hp;
+    this.damageCounters = 0;
 
     this.types = rawData.types ?? [];
     this.weaknesses = rawData.weaknesses ?? [];
@@ -273,38 +278,4 @@ export const verifyEnergyRequirement = (energy, cost) => {
   }
 
   return isValid;
-};
-
-export const checkForWeakness = (attacker, defender) => {
-  const { types = [] } = attacker;
-  const { weaknesses = [] } = defender;
-
-  // all weakness imply 2x damage
-  return types.some((type) => {
-    return weaknesses.some(({ type: weak }) => {
-      if (type === weak) {
-        return true;
-      }
-      return false;
-    });
-  });
-};
-
-export const checkForResistance = (attacker, defender) => {
-  const { types = [] } = attacker;
-  const { resistances = [] } = defender;
-
-  // resistances have a value param that is a string of damage change: eg "-30"
-  let resistAmount = 0;
-  const hasResitance = types.some((type) => {
-    return resistances.some(({ type: resist, value }) => {
-      if (type === resist) {
-        resistAmount = Number(value);
-        return true;
-      }
-      return false;
-    });
-  });
-
-  return resistAmount;
 };

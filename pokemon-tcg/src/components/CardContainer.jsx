@@ -41,7 +41,8 @@ export default memo(function CardContainer({
   return (
     <ul id={id} className={classes}>
       {cards.map((card) => {
-        const { id, image, name, instanceId } = card ?? {};
+        const { id, image, name, instanceId, damageCounters, statuses } =
+          card ?? {};
 
         {
           if (image) {
@@ -59,6 +60,8 @@ export default memo(function CardContainer({
                 draggable={draggable}
                 canDrop={canDrop}
                 onCardDrop={onCardDrop}
+                damageCounters={damageCounters}
+                statusEffects={statuses}
               />
             );
           }
