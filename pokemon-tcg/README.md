@@ -15,9 +15,11 @@ passwords require 8–128 characters and must be entered twice. Registration sig
 `/home`, which links to cards and the deck builder. The top bar's Menu dropdown
 contains navigation links and Log out.
 
-Choose **Forgot password?** on the login form to reset a password using the
-username and a new password entered twice. Successful resets return to login and
-invalidate all sessions for that user.
+Choose **Forgot password?** to reset a password using a username and a new
+password entered twice. Successful resets return to login and invalidate that
+user's sessions. This existing development flow does not verify account ownership.
+Login and registration share a limit of 10 attempts per IP every 15 minutes.
+This development limiter is in memory and resets when the API restarts.
 
 For development, run `npm start` for the API and `npm run dev` in a second
 terminal for Vite at http://127.0.0.1:5173. Vite proxies `/api` to the backend.
@@ -26,6 +28,9 @@ The server creates `pokemon-tcg.db` in this directory (override with
 `DATABASE_PATH`). Sessions expire after 24 hours
 and use HttpOnly, SameSite cookies. Set `NODE_ENV=production` when serving over
 HTTPS to enable Secure cookies.
+
+Passwords are stored as per-user random salts and scrypt hashes, never plaintext.
+The development database has been reset to this schema; create a new account.
 
 Run `npm test` for database and HTTP authentication integration checks and
 `npm run build` for the production bundle.

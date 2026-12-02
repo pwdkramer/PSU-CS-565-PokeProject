@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, createHash } from 'node:crypto';
+import { hashPassword, verifyPassword } from '../passwords.js';
 
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
@@ -56,7 +57,8 @@ export default class DB {
     this.database.exec(`
       CREATE TABLE IF NOT EXISTS credentials (
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-        password TEXT
+        salt TEXT NOT NULL,
+        password_hash TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
@@ -64,36 +66,6 @@ export default class DB {
         expires_at INTEGER NOT NULL
       );
     `);
-
-    // CREATE TABLE IF NOT EXISTS does not upgrade an existing credentials table.
-    // Keep legacy hashes, but allow registration/reset to use the current password field.
-    const credentialColumns = this.database.prepare('PRAGMA table_info(credentials)').all();
-    const hasPassword = credentialColumns.some((column) => column.name === 'password');
-    const hasLegacyHashes = credentialColumns.some((column) => column.name === 'salt') &&
-      credentialColumns.some((column) => column.name === 'password_hash');
-    const requiresMigration = hasLegacyHashes && (!hasPassword ||
-      credentialColumns.some((column) => ['salt', 'password_hash'].includes(column.name) && column.notnull));
-    if (requiresMigration) {
-      this.database.exec('BEGIN IMMEDIATE');
-      try {
-        this.database.exec(`
-          CREATE TABLE credentials_compatible (
-            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-            password TEXT,
-            salt TEXT,
-            password_hash TEXT
-          );
-          INSERT INTO credentials_compatible (user_id, password, salt, password_hash)
-            SELECT user_id, ${hasPassword ? 'password' : 'NULL'}, salt, password_hash FROM credentials;
-          DROP TABLE credentials;
-          ALTER TABLE credentials_compatible RENAME TO credentials;
-          COMMIT;
-        `);
-      } catch (error) {
-        this.database.exec('ROLLBACK');
-        throw error;
-      }
-    }
 
     // decks table, columsn: id (does not auto increment - pivot on users->id), decks1 ,2 ,3 which will be card ids JSON.stringify-ied
     this.database.exec(
@@ -123,10 +95,12 @@ export default class DB {
     }
 
     const ret = this.database
-      .prepare('SELECT users.*, credentials.password FROM users JOIN credentials ON user_id = users.id WHERE username=?')
+      .prepare('SELECT users.*, credentials.salt, credentials.password_hash FROM users JOIN credentials ON user_id = users.id WHERE username=?')
       .get(username);
 
-    if (!ret || ret.password !== password) {
+    // Derive a password even for missing users to reduce timing differences.
+    const matches = verifyPassword(password, ret?.salt, ret?.password_hash);
+    if (!ret || !matches) {
       return false;
     }
 
@@ -139,6 +113,7 @@ export default class DB {
         return false;
       }
 
+      const { salt, passwordHash } = hashPassword(password);
       this.database.exec('BEGIN');
       try {
         const res = this.database
@@ -146,8 +121,8 @@ export default class DB {
           'INSERT INTO users (username, wins, losses) VALUES (?, 0, 0)',
         )
         .run(username);
-        this.database.prepare('INSERT INTO credentials (user_id, password) VALUES (?, ?)')
-          .run(res.lastInsertRowid, password);
+        this.database.prepare('INSERT INTO credentials (user_id, salt, password_hash) VALUES (?, ?, ?)')
+          .run(res.lastInsertRowid, salt, passwordHash);
         this.database.exec('COMMIT');
         return new User(res.lastInsertRowid, username, 0, 0);
       } catch (error) {
@@ -163,10 +138,11 @@ export default class DB {
     if (!this.isValidUsername(username) || !this.isValidPassword(password)) return false;
     const user = this.database.prepare('SELECT id FROM users WHERE username = ?').get(username);
     if (!user) return false;
+    const { salt, passwordHash } = hashPassword(password);
     this.database.exec('BEGIN');
     try {
-      const result = this.database.prepare('UPDATE credentials SET password = ? WHERE user_id = ?')
-        .run(password, user.id);
+      const result = this.database.prepare('UPDATE credentials SET salt = ?, password_hash = ? WHERE user_id = ?')
+        .run(salt, passwordHash, user.id);
       if (result.changes !== 1) {
         this.database.exec('ROLLBACK');
         return false;
