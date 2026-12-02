@@ -682,8 +682,8 @@ export class ExtraEnergyDamage extends ActionBase {
       filteredEnergy.length - this.originalCost,
       this.energyCap,
     );
-    const inflictDamage = totalDamage + extraDamage;
-    const { finalDamage } = inflictDamage(defender, inflictDamage);
+    const inflictedDamage = totalDamage + extraDamage;
+    const { finalDamage } = inflictDamage(defender, inflictedDamage);
 
     return [
       {

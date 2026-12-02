@@ -77,6 +77,18 @@ const CARD_ANIMATIONS = Object.freeze({
       fill: 'forwards', // locks the animation at the last transform position
     },
   },
+  TKO: {
+    action: [
+      { transform: 'rotate(0) scale(1)' },
+      { transform: 'rotate(360deg) scale(0)' },
+    ],
+
+    timing: {
+      duration: 500,
+      iterations: 1,
+      easing: 'ease-in',
+    },
+  },
 });
 
 export default CARD_ANIMATIONS;
