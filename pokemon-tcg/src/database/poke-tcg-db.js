@@ -25,17 +25,17 @@ export class Decks {
   deck3 = [];
 
   constructor(deck1 = [], deck2 = [], deck3 = []) {
-    if (!Array.isArray(deck1)) this.deck1 = JSON.parse(deck1);
+    if (!Array.isArray(deck1)) this.deck1 = JSON.parse(deck1 ?? '[]');
     else {
       this.deck1 = deck1;
     }
 
-    if (!Array.isArray(deck2)) this.deck2 = JSON.parse(deck2);
+    if (!Array.isArray(deck2)) this.deck2 = JSON.parse(deck2 ?? '[]');
     else {
       this.deck2 = deck2;
     }
 
-    if (!Array.isArray(deck3)) this.deck3 = JSON.parse(deck3);
+    if (!Array.isArray(deck3)) this.deck3 = JSON.parse(deck3 ?? '[]');
     else {
       this.deck3 = deck3;
     }
@@ -64,6 +64,36 @@ export default class DB {
         expires_at INTEGER NOT NULL
       );
     `);
+
+    // CREATE TABLE IF NOT EXISTS does not upgrade an existing credentials table.
+    // Keep legacy hashes, but allow registration/reset to use the current password field.
+    const credentialColumns = this.database.prepare('PRAGMA table_info(credentials)').all();
+    const hasPassword = credentialColumns.some((column) => column.name === 'password');
+    const hasLegacyHashes = credentialColumns.some((column) => column.name === 'salt') &&
+      credentialColumns.some((column) => column.name === 'password_hash');
+    const requiresMigration = hasLegacyHashes && (!hasPassword ||
+      credentialColumns.some((column) => ['salt', 'password_hash'].includes(column.name) && column.notnull));
+    if (requiresMigration) {
+      this.database.exec('BEGIN IMMEDIATE');
+      try {
+        this.database.exec(`
+          CREATE TABLE credentials_compatible (
+            user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+            password TEXT,
+            salt TEXT,
+            password_hash TEXT
+          );
+          INSERT INTO credentials_compatible (user_id, password, salt, password_hash)
+            SELECT user_id, ${hasPassword ? 'password' : 'NULL'}, salt, password_hash FROM credentials;
+          DROP TABLE credentials;
+          ALTER TABLE credentials_compatible RENAME TO credentials;
+          COMMIT;
+        `);
+      } catch (error) {
+        this.database.exec('ROLLBACK');
+        throw error;
+      }
+    }
 
     // decks table, columsn: id (does not auto increment - pivot on users->id), decks1 ,2 ,3 which will be card ids JSON.stringify-ied
     this.database.exec(
@@ -174,7 +204,9 @@ export default class DB {
     // deckIndex should be 1 | 2 | 3
     // deck should be array of card ids
 
-    if (deckIndex <= 0 || deckIndex > 3) {
+    if (!Number.isInteger(deckIndex) || deckIndex < 1 || deckIndex > 3 ||
+        !Array.isArray(deck) || deck.length !== DECKSIZE ||
+        deck.some((id) => typeof id !== 'string' || id.length === 0)) {
       return false;
     }
 

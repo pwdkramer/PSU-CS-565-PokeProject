@@ -1,12 +1,22 @@
-import { useLoaderData } from 'react-router-dom';
+import { useLoaderData, useNavigate } from 'react-router-dom';
 import { useRef, useState } from 'react';
 import CardContainer from './CardContainer';
 import { getDeckValidation, DECK_SIZE, MAX_CARD_COPIES } from './deckValidation';
 
 export default function Deckbuild() {
-  const { data, error } = useLoaderData();
+  const { data, error, decks } = useLoaderData();
+  const navigate = useNavigate();
+  const availableCards = (data ?? []).map((card) => ({
+    ...card,
+    id: card.identification.id,
+    image: card.identification.imageLocation,
+  }));
   const [search, setSearch] = useState('');
-  const [deck, setDeck] = useState([]);
+  const [savedDecks, setSavedDecks] = useState(decks ?? {});
+  const [deckIndex, setDeckIndex] = useState(1);
+  const [deck, setDeck] = useState(() => restoreDeck(decks?.deck1 ?? [], availableCards));
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
   const nextCopyId = useRef(0);
 
   if (error) {
@@ -14,33 +24,57 @@ export default function Deckbuild() {
   }
 
   const query = search.trim().toLowerCase();
-  const visibleCards = (data ?? [])
-    .filter((card) => card.name.toLowerCase().includes(query))
-    .map((card) => ({
-      ...card,
-      id: card.identification.id,
-      image: card.identification.imageLocation,
-    }));
+  const visibleCards = availableCards.filter((card) => card.name.toLowerCase().includes(query));
 
   const { hasCorrectSize, hasBasicPokemon, overLimitNames } = getDeckValidation(deck);
   const canSubmit = hasCorrectSize && hasBasicPokemon && overLimitNames.length === 0;
 
   function addCardToDeck(card) {
+    if (isSaving) return;
+    setSaveMessage('');
     const newCard = { ...card, copyId: nextCopyId.current++ };
     setDeck((currentDeck) => [...currentDeck, newCard]);
   }
 
   function removeCardFromDeck(card) {
+    if (isSaving) return;
+    setSaveMessage('');
     setDeck((currentDeck) =>
       currentDeck.filter((c) => c.copyId !== card.copyId)
     );
   }
 
-  function submitDeck() {
-    if (!canSubmit) return;
+  function selectDeck(event) {
+    const index = Number(event.target.value);
+    setDeckIndex(index);
+    setDeck(restoreDeck(savedDecks[`deck${index}`] ?? [], availableCards));
+    setSaveMessage('');
+  }
 
+  async function submitDeck() {
+    if (!canSubmit || isSaving) return;
+    setIsSaving(true);
+    setSaveMessage('');
     const cardIds = deck.map((card) => card.id);
-    console.log(cardIds);
+    try {
+      const response = await fetch(`/api/decks/${deckIndex}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cardIds }),
+      });
+      if (response.status === 401) {
+        navigate('/');
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.payload ?? 'Unable to save your deck.');
+      setSavedDecks((current) => ({ ...current, [`deck${deckIndex}`]: result.payload.cardIds }));
+      setSaveMessage(`Deck ${deckIndex} saved.`);
+    } catch (error) {
+      setSaveMessage(error.message ?? 'Unable to save your deck. Please try again.');
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -71,6 +105,11 @@ export default function Deckbuild() {
 
         <section className="deck-builder-panel">
           <h2>Your deck</h2>
+          <label htmlFor="deck-slot">Saved deck: </label>
+          <select id="deck-slot" value={deckIndex} onChange={selectDeck} disabled={isSaving}>
+            {[1, 2, 3].map((index) => <option key={index} value={index}>Deck {index}</option>)}
+          </select>
+          <p>Switching slots loads that saved deck and discards unsaved edits.</p>
           <p role="status">{deck.length} / {DECK_SIZE} cards</p>
           <p>{hasBasicPokemon ? 'Basic Pokémon included' : 'Include at least one Basic Pokémon.'}</p>
           <p>Maximum {MAX_CARD_COPIES} copies per card name, except Basic Energy.</p>
@@ -84,11 +123,17 @@ export default function Deckbuild() {
               actionLabel="Remove"
             />
           </div>
-          <button className="deck-submit-button" type="button" onClick={submitDeck} disabled={!canSubmit}>
-            Submit Deck
+          <button className="deck-submit-button" type="button" onClick={submitDeck} disabled={!canSubmit || isSaving}>
+            {isSaving ? 'Saving...' : 'Submit Deck'}
           </button>
+          {saveMessage && <p role="status">{saveMessage}</p>}
         </section>
       </div>
     </>
   );
+}
+
+function restoreDeck(cardIds, availableCards) {
+  const cardsById = new Map(availableCards.map((card) => [card.id, card]));
+  return cardIds.map((id, index) => ({ ...cardsById.get(id), copyId: `saved-${index}` }));
 }

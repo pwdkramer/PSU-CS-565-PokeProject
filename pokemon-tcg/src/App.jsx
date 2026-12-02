@@ -14,6 +14,8 @@ const getEndpoint = (dataType) => {
       return '/api/cardimgs';
     case 'deckbuild':
       return '/api/deck';
+    case 'decks':
+      return '/api/decks';
   }
 };
 
@@ -45,6 +47,18 @@ const fetchCards = async function fetchCards(dataType) {
     };
   }
 };
+
+async function loadDeckBuilder() {
+  await requireUser();
+  const [cards, decks] = await Promise.all([fetchCards('deckbuild'), fetchCards('decks')]);
+  if (cards.error) return cards;
+  if (decks.error) return decks;
+  const knownIds = new Set(cards.data.map((card) => card.identification.id));
+  if (Object.values(decks.data).some((ids) => ids.some((id) => !knownIds.has(id)))) {
+    return { data: null, error: 'A saved deck contains cards unavailable in the current catalogue.' };
+  }
+  return { ...cards, decks: decks.data };
+}
 
 // reactrouter's way of handling routes. See https://reactrouter.com/start/data/routing
 // loaders get called by react framework when page requested
@@ -78,7 +92,7 @@ const router = createBrowserRouter([
       {
         path: 'deckbuild',
         Component: Deckbuild,
-        loader: async () => { await requireUser(); return fetchCards('deckbuild'); },
+        loader: loadDeckBuilder,
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {

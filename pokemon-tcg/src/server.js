@@ -4,6 +4,8 @@ import { fileURLToPath } from 'url';
 import DB from './database/poke-tcg-db.js';
 import { buildRawCard, updateCardFields } from './types/RawCard.js';
 import { installAuth } from './auth.js';
+import { installDeckRoutes } from './decks.js';
+import { installApiResponses } from './api-responses.js';
 
 // footer reference: <a target="_blank" href="https://icons8.com/icon/8gTxcIoC22Bp/pokemonball">Pokemonball</a> icon by <a target="_blank" href="https://icons8.com">Icons8</a>
 // <a target="_blank" href="https://icons8.com/icon/45657/up-arrow">Up Arrow</a> icon by <a target="_blank" href="https://icons8.com">Icons8</a>
@@ -76,6 +78,8 @@ const getCards = async function getCardsFromSetData() {
   return CARDS;
 };
 
+installDeckRoutes(app, db, getCards);
+
 app.get('/api/cardimgs', async (req, res) => {
   try {
     const set = await getSet();
@@ -103,6 +107,8 @@ app.get('/api/deck', async (req, res) => {
     });
   }
 });
+
+installApiResponses(app);
 
 // serve static files in dist dir such as favicon.svg, assets/index.js, assets/index.css
 app.use(express.static(path.join(__dirname, '..', 'dist')));

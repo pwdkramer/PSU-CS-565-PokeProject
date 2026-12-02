@@ -6,6 +6,7 @@ export default function CardContainer({ cards, onCardClick, actionLabel }) {
       {cards.map((card) => {
         return (
           <Card
+            key={card.copyId ?? card.id}
             id={card.id}
             image={card.image}
             name={card.name}
