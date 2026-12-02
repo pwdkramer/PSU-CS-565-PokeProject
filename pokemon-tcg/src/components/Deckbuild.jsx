@@ -1,24 +1,29 @@
 import { useLoaderData } from 'react-router-dom';
 import { useRef, useState } from 'react';
 import CardContainer from './CardContainer';
+import { getDeckValidation, DECK_SIZE, MAX_CARD_COPIES } from './deckValidation';
 
 export default function Deckbuild() {
   const { data, error } = useLoaderData();
   const [search, setSearch] = useState('');
+  const [deck, setDeck] = useState([]);
+  const nextCopyId = useRef(0);
 
   if (error) {
-    return <div>Error: {error.message}</div>;
+    return <div>Error: {error.message ?? error}</div>;
   }
 
   const query = search.trim().toLowerCase();
-  const visibleCards = (data ?? []).filter(function (card) {
-    const name = card.name.toLowerCase();
-    const matches = name.includes(query);
-    return matches;
-  });
+  const visibleCards = (data ?? [])
+    .filter((card) => card.name.toLowerCase().includes(query))
+    .map((card) => ({
+      ...card,
+      id: card.identification.id,
+      image: card.identification.imageLocation,
+    }));
 
-  const [deck, setDeck] = useState([]);
-  const nextCopyId = useRef(0);
+  const { hasCorrectSize, hasBasicPokemon, overLimitNames } = getDeckValidation(deck);
+  const canSubmit = hasCorrectSize && hasBasicPokemon && overLimitNames.length === 0;
 
   function addCardToDeck(card) {
     const newCard = { ...card, copyId: nextCopyId.current++ };
@@ -32,6 +37,8 @@ export default function Deckbuild() {
   }
 
   function submitDeck() {
+    if (!canSubmit) return;
+
     const cardIds = deck.map((card) => card.id);
     console.log(cardIds);
   }
@@ -64,9 +71,12 @@ export default function Deckbuild() {
 
         <section className="deck-builder-panel">
           <h2>Your deck</h2>
-          <p>Deck must contain 60 cards</p>
-          <p>Include at least one basic Pokemon</p>
-          <p>Max of 4 copies of any card (excluding energy cards)</p>
+          <p role="status">{deck.length} / {DECK_SIZE} cards</p>
+          <p>{hasBasicPokemon ? 'Basic Pokémon included' : 'Include at least one Basic Pokémon.'}</p>
+          <p>Maximum {MAX_CARD_COPIES} copies per card name, except Basic Energy.</p>
+          {overLimitNames.length > 0 && (
+            <p role="status">Too many copies of {overLimitNames.join(', ')}.</p>
+          )}
           <div className="deck-builder-contents">
             <CardContainer
               cards={deck}
@@ -74,7 +84,7 @@ export default function Deckbuild() {
               actionLabel="Remove"
             />
           </div>
-          <button type="button" onClick={submitDeck}>
+          <button className="deck-submit-button" type="button" onClick={submitDeck} disabled={!canSubmit}>
             Submit Deck
           </button>
         </section>

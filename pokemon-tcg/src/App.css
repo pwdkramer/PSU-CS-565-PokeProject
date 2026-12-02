@@ -63,6 +63,7 @@
 .auth-panel > .text-button { margin-top: 20px; }
 .arena-button:hover { border-color: var(--accent); }
 button:disabled { opacity: 0.6; cursor: wait; }
+.deck-submit-button:disabled { cursor: not-allowed; }
 input:focus-visible, button:focus-visible, a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;

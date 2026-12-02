@@ -135,7 +135,7 @@ export class RawEnergyCard {
   identification = null;
 
   name = '';
-  energyType = ''; // Base or Special (only base1-96)
+  energyType = ''; // Normal or Special
 
   constructor(rawData) {
     this.identification = new Identification(rawData);
