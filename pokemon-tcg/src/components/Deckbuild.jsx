@@ -84,7 +84,7 @@ export default function Deckbuild() {
               actionLabel="Remove"
             />
           </div>
-          <button type="button" onClick={submitDeck} disabled={!canSubmit}>
+          <button className="deck-submit-button" type="button" onClick={submitDeck} disabled={!canSubmit}>
             Submit Deck
           </button>
         </section>
