@@ -17,7 +17,7 @@ import {
 } from '../helpers/damageUtils.js';
 import TurnChecklist from '../types/turnChecklist.js';
 
-const STARTINGHANDSIZE = 100;
+const STARTINGHANDSIZE = 7;
 
 export default function BattleArena() {
   const { data, error } = useLoaderData();
