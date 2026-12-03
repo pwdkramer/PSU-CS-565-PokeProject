@@ -123,10 +123,6 @@ export default function BattleArena() {
       if (selfActive[0].category === 'placeholder') return;
       if (selected.id !== selfActive[0].id) return;
       if (opponentActive[0].category === 'placeholder') return;
-      if (turnCheckRef.current && !turnCheckRef.current.attack()) {
-        window.alert('Nice Try! Only 1 Attack Per Turn');
-        return;
-      }
 
       // need to validate attack is possible and websocket to server!
       const { attachedEnergy, name, instanceId } = selected;
@@ -139,6 +135,10 @@ export default function BattleArena() {
 
       // verify enough energy and of correc type is attached
       if (!verifyEnergyRequirement(attachedEnergy, cost)) return;
+      if (turnCheckRef.current && !turnCheckRef.current.attack()) {
+        window.alert('Nice Try! Only 1 Attack Per Turn');
+        return;
+      }
 
       updatePlayer();
       socket.emit(socketEvents.attack, player.current, attack);

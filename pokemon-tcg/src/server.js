@@ -69,8 +69,7 @@ const getCard = async function getSingleCard(id) {
   }
 
   const json = await response.json();
-  json['instanceId'] = randomUUID(); // set this here so both clients share same instanceId
-
+  
   return json;
 };
 

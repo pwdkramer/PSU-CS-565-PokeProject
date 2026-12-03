@@ -457,7 +457,7 @@ export class DiscardEnergyAction extends ActionBase {
 
   execute(context) {
     // making the energy discard random for now
-    const victim = targets.get(this.target, context);
+    const victim = targets.get(this.target, context)?.[0];
     let energyCount = victim.attachedEnergy.length;
     const removeAmount = Math.min(this.amount, energyCount);
 
@@ -558,7 +558,8 @@ export class DamageCounterMultiplier extends ActionBase {
     const counterSrc = targets.get(this.counterTarget, context);
     const counterCount = counterSrc.damageCounters;
 
-    const extraDamage = counterCount * this.damageMultiplier;
+    // - sign used to set extraDamage as negative bc damage is always negative
+    const extraDamage = -counterCount * this.damageMultiplier;
     const { isCriticalHit, resistanceModifier, totalDamage } =
       checkDamageModifiers(attacker, victim, this.baseDamage);
 
@@ -593,7 +594,7 @@ export class ChangeAttributeAction extends ActionBase {
 
   execute(context) {
     // random change for now
-    const victim = targets.get(this.target, context);
+    const victim = targets.get(this.target, context)?.[0];
     const results = [];
 
     if (this.changeType === 'weakness') {
