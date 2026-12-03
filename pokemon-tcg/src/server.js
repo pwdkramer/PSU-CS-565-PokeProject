@@ -11,6 +11,9 @@ import { GameContext, PlayerContext } from './types/gameContext.js';
 import Player from './types/player.js';
 import { randGenInt } from './helpers/randGen.js';
 import { ATTACK_EFFECTS } from './types/attacks.js';
+import DB from './database/poke-tcg-db.js';
+import { buildRawCard, updateCardFields } from './types/RawCard.js';
+import { installAuth } from './auth.js';
 
 // footer reference: <a target="_blank" href="https://icons8.com/icon/8gTxcIoC22Bp/pokemonball">Pokemonball</a> icon by <a target="_blank" href="https://icons8.com">Icons8</a>
 // <a target="_blank" href="https://icons8.com/icon/45657/up-arrow">Up Arrow</a> icon by <a target="_blank" href="https://icons8.com">Icons8</a>
@@ -23,6 +26,8 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 const port = process.env.PORT || 5001;
+const db = new DB(process.env.DATABASE_PATH || path.join(__dirname, '..', 'pokemon-tcg.db'));
+installAuth(app, db);
 
 const Endpoint = 'https://api.tcgdex.net/v2/en';
 
