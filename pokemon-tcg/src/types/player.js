@@ -1,5 +1,6 @@
 import { cardGroups, filterTypes } from './actions.js';
-import { RawPokemonCard, RawTrainerCard, RawEnergyCard } from './rawCard.js';
+import { RawPokemonCard, RawTrainerCard, RawEnergyCard } from './RawCard.js';
+import { PlayerContext } from './gameContext.js';
 
 export default class Player {
   active = null; // active pokemon card
@@ -7,19 +8,54 @@ export default class Player {
   hand = []; // cards in hand
   deck = []; // cards in deck (to be drawn)
   discard = []; // cards in discard pile
+  selected = null;
 
-  constructor({
-    active = null,
-    bench = [],
-    hand = [],
-    deck = [],
-    discard = [],
-  }) {
-    this.active = active;
-    this.bench = bench;
-    this.hand = hand;
-    this.deck = deck;
-    this.discard = discard;
+  constructor(active = null, bench = [], hand = [], deck = [], discard = [], selected = null) {
+    this.active = structuredClone(active ?? null);
+    this.bench = structuredClone(bench ?? []);
+    this.hand = structuredClone(hand ?? []);
+    this.deck = structuredClone(deck ?? []);
+    this.discard = structuredClone(discard ?? []);
+    this.selected = structuredClone(selected ?? null);
+  }
+
+  static copy(other) {
+    return new Player(
+      structuredClone(other.active),
+      structuredClone(other.bench),
+      structuredClone(other.hand),
+      structuredClone(other.deck),
+      structuredClone(other.discard),
+      structuredClone(other.selected),
+    );
+  }
+
+  get attacker() {
+    return this.active;
+  }
+
+  getPlayerContext() {
+    return new PlayerContext(this.active, this.bench);
+  }
+
+  obfuscate() {
+    const ret = Player.copy(this);
+
+    if (ret.attacker.image) {
+      // then this is not an empty slot
+      ret.attacker.image = '/api/Cardback';
+    }
+
+    ret.bench = ret.bench.map((card) => {
+      if (card.image) {
+        card.image = '/api/Cardback';
+        return card;
+      }
+
+      return card;
+    });
+
+    return ret;
   }
 
   getActiveCard() {
@@ -41,7 +77,7 @@ export default class Player {
       case cardGroups.benchPlusActive:
         return [this.active, ...this.bench];
       case cardGroups.active:
-        reutrn[this.active];
+        return [this.active];
       default:
         throw new Error(
           `valid type for Player.getCardCount = ${cardGroups.bench} | ${cardGroups.hand} | ${cardGroups.deck} | ${cardGroups.discard}; received: ${type}`,

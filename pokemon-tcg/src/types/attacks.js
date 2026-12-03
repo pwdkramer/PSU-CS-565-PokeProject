@@ -28,7 +28,7 @@ export const ATTACK_EFFECTS = Object.freeze({
   'base1-2': {
     // Blastoise
     'Hydro Pump': [
-      new ExtraEnergyDamage(targets.defender, energyTypes.water, 10, 2, 40),
+      new ExtraEnergyDamage(targets.defender, energyTypes.water, 10, 2, 40, 3),
     ],
   },
   'base1-3': {
@@ -131,7 +131,7 @@ export const ATTACK_EFFECTS = Object.freeze({
   'base1-13': {
     // Poliwrath
     'Water Gun': [
-      new ExtraEnergyDamage(targets.defender, energyTypes.water, 10, 2, 30),
+      new ExtraEnergyDamage(targets.defender, energyTypes.water, 10, 2, 30, 2),
     ],
     Whirlpool: [
       new DamageAction(targets.defender, 40),
@@ -521,7 +521,7 @@ export const ATTACK_EFFECTS = Object.freeze({
   'base1-59': {
     // Poliwag
     'Water Gun': [
-      new ExtraEnergyDamage(targets.defender, energyTypes.water, 10, 2, 10),
+      new ExtraEnergyDamage(targets.defender, energyTypes.water, 10, 2, 10, 1),
     ],
   },
   'base1-60': {

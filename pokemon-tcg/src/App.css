@@ -312,6 +312,7 @@ input:focus-visible, button:focus-visible, a:focus-visible {
   transform-origin: center center;
   transition: transform 0.3s ease-in-out;
   background-color: #ababab;
+  position: relative;
 }
 
 .cardWrapper:hover {
@@ -321,6 +322,51 @@ input:focus-visible, button:focus-visible, a:focus-visible {
   margin-bottom: auto;
 }
 
+.damageCountersWrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+}
+
+.damageCounter {
+  width: 8%; /* max is 12 so this will fit */
+  aspect-ratio: 1 / 1;
+  object-fit: cover; /* prevent stretching */
+}
+
+.statusEffectsWrapper {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+}
+
+.statusBadge {
+  width: fit-content;
+  height: fit-content;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid black;
+  padding: 1px 2px 1px 2px;
+  font-weight: bold;
+  font-size: 0.4rem;
+  text-align: center;
+  line-height: 1;
+}
+
+.selectable {
+  cursor: pointer;
+}
+
 .cardImage {
   width: 100%;
   height: 100%;
@@ -328,6 +374,339 @@ input:focus-visible, button:focus-visible, a:focus-visible {
   object-fit: fill;
 }
 
+/* Battle Arena Specific */
+
+.battleArena {
+  --card-h: clamp(65px, 20dvh, 400px);
+  display: grid;
+  height: 100dvh; /* 100% of dynamic viewport height */
+  width: 100%;
+  gap: 16px;
+  grid-template-columns: 1fr 3fr 1fr;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  padding: 1% 0 1% 0;
+  box-sizing: border-box;
+  grid-template-areas:
+    'historyPan oppBench activePan'
+    'historyPan centerStage activePan'
+    'historyPan selfBench activePan'
+    'selfHand selfHand selfHand';
+}
+
+#centerStage {
+  grid-area: centerStage;
+  position: relative; /*so that children with absolute lock to this ancerstor*/
+  display: flex;
+  flex-direction: row;
+  justify-content: space-evenly; /* even spacing between and on the outsides */
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box; /* include padding and border in total size */
+  padding: 10px;
+  overflow: visible;
+  container-type: inline-size; /* Makes cqw measure #centerStage's width */
+}
+/* definitions for each of the grid-template-areas */
+#opponentBench {
+  grid-area: oppBench;
+}
+#battleHistoryContainer {
+  grid-area: historyPan;
+}
+#battleActionsContainer {
+  grid-area: activePan;
+}
+#selfBench {
+  grid-area: selfBench;
+}
+#selfHand {
+  grid-area: selfHand;
+}
+#opponentActive,
+#selfActive {
+  position: relative;
+  z-index: 2;
+  width: auto;
+  height: auto;
+}
+#battleActionsContainer,
+#battleHistoryContainer {
+  margin: 3dvh 0 3dvh 0;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+#battleHistory,
+#battleActions {
+  box-sizing: border-box;
+  border: 1px solid var(--accent-border);
+  border-radius: 6px;
+  background-color: var(--accent-bg);
+  color: var(--text-h);
+  height: 100%;
+  margin: 0;
+  padding: 2px;
+  list-style: none;
+  overflow-y: auto;
+}
+#selfActive .cardWrapper,
+#opponentActive .cardWrapper {
+  height: 20dvh;
+}
+.battleArena .cardContainer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+.card-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+#endTurnButton {
+  cursor: pointer;
+  height: 25%;
+  width: fit-content;
+  padding: 6px;
+  background-color: var(--social-bg);
+  border: 1px solid var(--accent-border);
+  border-radius: 4px;
+  z-index: 10;
+  color: var(--text);
+  font-weight: bold;
+  font-size: 100%;
+  min-height: 40px;
+}
+#endTurnButton:hover {
+  border: 4px solid var(--accent);
+}
+
+.battleArena .cardWrapper {
+  height: var(--card-h);
+  box-sizing: border-box;
+}
+
+.battleArena .cardWrapper.selected {
+  border: 4px solid var(--accent-border);
+  border-radius: 6px;
+}
+
+#arenaIcon {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  inset: 0; /* shorthand for top,bottom,left,right=0 */
+  object-fit: cover; /* scale contents to fill container with clipping on overflow */
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+}
+
+#root:has(div.battleArena) {
+  width: 90dvw; /* expand the battle arena, is possible */
+  border-inline: 0px; /* remove vertical lines */
+}
+
+.scrollableCardContainer {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 16px;
+  align-items: center;
+  overflow: visible;
+}
+
+.scrollableCardContainer .cardContainer {
+  width: auto; /* important so thatthe scroll buttons are next to the cards */
+}
+
+.navigationButton {
+  color: var(--accent);
+  font-weight: bold;
+  cursor: pointer;
+  display: inline-block;
+  height: 80%;
+  font-size: 3rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  text-align: center;
+}
+.navigationButton:disabled {
+  cursor: default;
+  color: var(--accent-bg);
+  border: 1px solid var(--accent-bg);
+}
+
+.historyElement,
+.battleActionsPanelButton {
+  background-color: var(--code-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin-top: 2%;
+  height: auto;
+  width: 100%;
+  padding: 4px;
+  overflow-wrap: anywhere;
+}
+
+.historyElement {
+  text-align: left;
+  overflow-wrap: anywhere;
+  width: 75%;
+  height: auto;
+}
+.battleActionsPanelEntry {
+  margin-top: 20px;
+  position: relative; /* for the absolute position of the name header */
+}
+
+.historyElement.self {
+  margin-left: 1%;
+  margin-right: 20%;
+}
+
+.historyElement.opponent {
+  margin-left: 20%;
+  margin-right: 1%;
+}
+
+.battleActionsPanelButton:hover {
+  border: 1px solid var(--accent-border);
+  cursor: pointer;
+}
+
+.attackNameBadge {
+  background-color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 4px;
+  font-weight: bold;
+  color: var(--text-h);
+  margin-left: 5%;
+  position: absolute;
+  top: -15px;
+}
+
+.attackNameBadge.attackAbilityBadge {
+  background-color: var(--bg);
+}
+
+.attackInfo {
+  background-color: var(--social-bg);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+
+  padding: 4px;
+  display: block;
+  width: 90%;
+}
+
+.attackInfoMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding-top: 20px;
+  font-weight: bold;
+  font-size: 1.2rem;
+}
+
+.effectDescription {
+  text-align: center;
+}
+
+.attackEffect {
+  margin-top: 5%;
+  background: var(--accent-code-bg);
+  border: 1px solid var(--accent-code-bg);
+  border-radius: 6px;
+  padding: 2px;
+  overflow-wrap: anywhere;
+}
+
+.openCardSlot {
+  height: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: transparent;
+}
+
+.isDraggedOver {
+  border: 4px solid var(--accent);
+}
+
+.cardWrapper.cardSlot {
+  background-color: var(--social-bg);
+  border: 1px solid var(--accent-border);
+}
+
+/* override battleActionsPanelEntry for the hpPanel */
+.battleActionsPanelEntry:has(> .hpPanel) {
+  margin-top: 2px;
+}
+
+.hpPanel {
+  background-color: var(--code-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  height: auto;
+  width: 100%;
+  padding: 4px;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  font-weight: bold;
+}
+
+.cardWrapper.cardSlot:hover {
+  transform: none; /* override the zoom/expand behavior for empty slots */
+}
+/* ===== End Battle Arena Specific */
+
+/* Match Making Wait Screen UI */
+
+.matchMakingWrapper {
+  display: grid;
+  place-items: center;
+  height: 100dvh;
+}
+
+.matchQueueTimer {
+  font-weight: bold;
+  font-size: 4em;
+  background-color: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 0 12px;
+  margin-bottom: 20px;
+  line-height: 1.1;
+}
+
+.matchCancelButton {
+  display: block; /* move to next line */
+  background-color: var(--code-bg);
+  color: var(--text);
+  border: 1px solid var(--accent-code-bg);
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 2em;
+}
+
+.matchCancelButton:hover {
+  border: 1px solid var(--accent);
+  cursor: pointer;
 .deck-builder-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -362,16 +741,6 @@ input:focus-visible, button:focus-visible, a:focus-visible {
 
 .deck-builder-contents .cardContainer {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.card-button {
-  display: block;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
 }
 
 .card-button:focus-visible {
