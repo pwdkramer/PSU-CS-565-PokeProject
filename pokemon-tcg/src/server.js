@@ -5,14 +5,11 @@ import http from 'http';
 import { Server } from 'socket.io';
 import socketEvents from './websocket/socketEvents.js';
 import { randomUUID } from 'crypto';
-import database, { User, Decks } from './database/poke-tcg-db.js';
 import shuffle from './helpers/shuffle.js';
-import { GameContext, PlayerContext } from './types/gameContext.js';
+import { GameContext } from './types/gameContext.js';
 import Player from './types/player.js';
-import { randGenInt } from './helpers/randGen.js';
 import { ATTACK_EFFECTS } from './types/attacks.js';
 import DB from './database/poke-tcg-db.js';
-import { buildRawCard, updateCardFields } from './types/RawCard.js';
 import { installAuth } from './auth.js';
 import { installDeckRoutes } from './decks.js';
 import { installApiResponses } from './api-responses.js';
@@ -76,7 +73,7 @@ const getCard = async function getSingleCard(id) {
   }
 
   const json = await response.json();
-  
+
   return json;
 };
 
@@ -88,12 +85,11 @@ const getCards = async function getCardsFromSetData() {
   const set = await getSet();
   const cardData = await Promise.all(set.map((card) => getCard(card.id)));
 
-  // reponse has evolveFrom: string, so add the evolveFromId element which is the card.id which matches that evolveFrom string
+  // The API supplies an evolution name; resolve it once to the matching card ID.
   cardData.forEach((card) => {
     const {
       category: evolveCategory,
       stage: evolveStage = null,
-      id: evolveId,
       evolveFrom: evolveName,
     } = card;
     if (evolveCategory === 'Pokemon') {
@@ -164,6 +160,10 @@ app.get('/api/Cardback/*extra', async (req, res) => {
   return res.redirect('/Cardback.jpg');
 });
 
+// Keep unknown API paths and API errors as JSON responses rather than serving
+// the SPA HTML fallback below. This must come after all valid API routes.
+installApiResponses(app);
+
 // serve static files in dist dir such as favicon.svg, assets/index.js, assets/index.css
 app.use(express.static(path.join(__dirname, '..', 'dist')));
 
@@ -209,7 +209,7 @@ io.on('connection', (socket) => {
     const members = await getRoomMembers(WAITINGROOM);
 
     if (members.length > 0) {
-      const [_shuffleCount, shuffled] = await shuffle(members);
+      const [, shuffled] = await shuffle(members);
       const opponent = shuffled[0];
 
       socket.leave(WAITINGROOM);
@@ -228,9 +228,8 @@ io.on('connection', (socket) => {
       socket.join(WAITINGROOM);
     }
   });
-  socket.on(socketEvents.matchMakeCancel, async (ms) => {
+  socket.on(socketEvents.matchMakeCancel, () => {
     socket.leave(WAITINGROOM);
-    const members = await getRoomMembers();
   });
   socket.on(socketEvents.battleUpdate, (playerJson) => {
     const [battleId, gameContext] = getBattle(socket);
