@@ -25,20 +25,56 @@ export default function Main() {
       <header className="arena-header">
         <span>PokeProject Battle Arena</span>
         <span>{user.username}</span>
-        <details className="nav-dropdown" onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-        }} onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.currentTarget.open = false;
-            event.currentTarget.querySelector('summary').focus();
-          }
-        }}>
+        <details
+          className="nav-dropdown"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget))
+              event.currentTarget.open = false;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector('summary').focus();
+            }
+          }}
+        >
           <summary className="arena-button">Menu</summary>
           <nav className="nav-dropdown-links" aria-label="Main navigation">
-            <NavLink to="/home" onClick={(event) => { event.currentTarget.closest('details').open = false; }}>Home</NavLink>
-            <NavLink to="/cardview" onClick={(event) => { event.currentTarget.closest('details').open = false; }}>Cards</NavLink>
-            <NavLink to="/deckbuild" onClick={(event) => { event.currentTarget.closest('details').open = false; }}>Deck builder</NavLink>
-            <button className="text-button" onClick={logout} disabled={pending}>{pending ? 'Logging out…' : 'Log out'}</button>
+            <NavLink
+              to="/home"
+              onClick={(event) => {
+                event.currentTarget.closest('details').open = false;
+              }}
+            >
+              Home
+            </NavLink>
+            <NavLink
+              to="/cardview"
+              onClick={(event) => {
+                event.currentTarget.closest('details').open = false;
+              }}
+            >
+              Cards
+            </NavLink>
+            <NavLink
+              to="/deckbuild"
+              onClick={(event) => {
+                event.currentTarget.closest('details').open = false;
+              }}
+            >
+              Deck builder
+            </NavLink>
+            <NavLink
+              to="/battleArena"
+              onClick={(event) => {
+                event.currentTarget.closest('details').open = false;
+              }}
+            >
+              Battle arena
+            </NavLink>
+            <button className="text-button" onClick={logout} disabled={pending}>
+              {pending ? 'Logging out…' : 'Log out'}
+            </button>
           </nav>
         </details>
       </header>

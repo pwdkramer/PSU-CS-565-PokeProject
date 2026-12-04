@@ -1,4 +1,8 @@
-import { createBrowserRouter, RouterProvider, redirect } from 'react-router-dom';
+import {
+  createBrowserRouter,
+  RouterProvider,
+  redirect,
+} from 'react-router-dom';
 import Login from './components/Login';
 import { requireUser, loginLoader } from './auth-client';
 import Main from './components/Main';
@@ -33,6 +37,10 @@ const parseData = async function parseAnyRawHttpData(dataType, data) {
     return shuffled.map((card) => buildRawCard(card));
   }
 
+  if (dataType === 'deckbuild') {
+    return data.map((card) => buildRawCard(card));
+  }
+
   return data;
 };
 
@@ -44,7 +52,7 @@ const fetchCards = async function fetchCards(dataType) {
     const response = await fetch(endpoint);
     if (response.status === 401) throw redirect('/');
     const rawdata = await response.json();
-    
+
     if (!response.ok) {
       return {
         data: null,
@@ -102,7 +110,10 @@ const router = createBrowserRouter([
       {
         path: 'cardview',
         Component: Cardview,
-        loader: async () => { await requireUser(); return fetchCards('cardimgs'); },
+        loader: async () => {
+          await requireUser();
+          return fetchCards('cardimgs');
+        },
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {
@@ -112,7 +123,10 @@ const router = createBrowserRouter([
       {
         path: 'deckbuild',
         Component: Deckbuild,
-        loader: loadDeckBuilder,
+        loader: async () => {
+          await requireUser();
+          return fetchCards('deckbuild');
+        },
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {
@@ -122,7 +136,10 @@ const router = createBrowserRouter([
       {
         path: 'battleArena',
         Component: BattleArena,
-        loader: async () => { await requireUser(); return fetchCards('battleArena'); },
+        loader: async () => {
+          await requireUser();
+          return fetchCards('battleArena');
+        },
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {

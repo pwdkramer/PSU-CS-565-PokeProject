@@ -1,7 +1,11 @@
 import { useLoaderData, useNavigate } from 'react-router-dom';
 import { useRef, useState } from 'react';
 import CardContainer from './CardContainer';
-import { getDeckValidation, DECK_SIZE, MAX_CARD_COPIES } from './deckValidation';
+import {
+  getDeckValidation,
+  DECK_SIZE,
+  MAX_CARD_COPIES,
+} from './deckValidation';
 
 export default function Deckbuild() {
   const { data, error, decks } = useLoaderData();
@@ -24,10 +28,19 @@ export default function Deckbuild() {
   }
 
   const query = search.trim().toLowerCase();
-  const visibleCards = availableCards.filter((card) => card.name.toLowerCase().includes(query));
+  const visibleCards = (data ?? [])
+    .filter((card) => card.name.toLowerCase().includes(query))
+    .map((card) => ({
+      ...card,
+      //id: card.id,
+      //image: card.image,
+    }));
 
-  const { hasCorrectSize, hasBasicPokemon, overLimitNames } = getDeckValidation(deck);
-  const canSubmit = hasCorrectSize && hasBasicPokemon && overLimitNames.length === 0;
+  const { hasCorrectSize, hasBasicPokemon, overLimitNames } =
+    getDeckValidation(deck);
+  const canSubmit =
+    hasCorrectSize && hasBasicPokemon && overLimitNames.length === 0;
+  console.log(hasCorrectSize, hasBasicPokemon, overLimitNames.length);
 
   function addCardToDeck(card) {
     if (isSaving) return;
@@ -40,7 +53,7 @@ export default function Deckbuild() {
     if (isSaving) return;
     setSaveMessage('');
     setDeck((currentDeck) =>
-      currentDeck.filter((c) => c.copyId !== card.copyId)
+      currentDeck.filter((c) => c.copyId !== card.copyId),
     );
   }
 
@@ -100,7 +113,6 @@ export default function Deckbuild() {
               actionLabel="Add"
             />
           </div>
-          
         </section>
 
         <section className="deck-builder-panel">

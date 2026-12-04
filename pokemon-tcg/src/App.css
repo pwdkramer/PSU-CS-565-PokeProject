@@ -24,8 +24,12 @@
   gap: 10px;
 }
 
-.auth-panel label { color: var(--text-h); }
-.auth-panel label:not(:first-child) { margin-top: 10px; }
+.auth-panel label {
+  color: var(--text-h);
+}
+.auth-panel label:not(:first-child) {
+  margin-top: 10px;
+}
 .auth-panel input {
   box-sizing: border-box;
   width: 100%;
@@ -37,8 +41,14 @@
   color: var(--text-h);
   background: var(--bg);
 }
-.field-help { font-size: 14px; }
-.form-error { color: var(--text-h); border-left: 3px solid var(--accent); padding-left: 12px; }
+.field-help {
+  font-size: 14px;
+}
+.form-error {
+  color: var(--text-h);
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+}
 .arena-button {
   display: inline-block;
   padding: 12px 20px;
@@ -51,7 +61,9 @@
   text-decoration: none;
   cursor: pointer;
 }
-.auth-panel .arena-button { margin-top: 14px; }
+.auth-panel .arena-button {
+  margin-top: 14px;
+}
 .text-button {
   color: var(--accent);
   background: none;
@@ -60,11 +72,25 @@
   font: inherit;
   cursor: pointer;
 }
-.auth-panel > .text-button { margin-top: 20px; }
-.arena-button:hover { border-color: var(--accent); }
-button:disabled { opacity: 0.6; cursor: wait; }
-.deck-submit-button:disabled { cursor: not-allowed; }
-input:focus-visible, button:focus-visible, a:focus-visible {
+.auth-panel > .text-button {
+  margin-top: 20px;
+}
+.arena-button:hover {
+  border-color: var(--accent);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.deck-submit-button {
+  cursor: pointer;
+}
+.deck-submit-button:disabled {
+  cursor: not-allowed;
+}
+input:focus-visible,
+button:focus-visible,
+a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -77,12 +103,28 @@ input:focus-visible, button:focus-visible, a:focus-visible {
   padding: 20px;
   border-bottom: 1px solid var(--border);
 }
-.arena-header nav { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
-.arena-header a { color: var(--text); }
-.arena-header a.active { color: var(--accent); }
-.nav-dropdown { position: relative; text-align: left; }
-.nav-dropdown summary { cursor: pointer; }
-.nav-dropdown:not([open]) .nav-dropdown-links { display: none; }
+.arena-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: center;
+}
+.arena-header a {
+  color: var(--text);
+}
+.arena-header a.active {
+  color: var(--accent);
+}
+.nav-dropdown {
+  position: relative;
+  text-align: left;
+}
+.nav-dropdown summary {
+  cursor: pointer;
+}
+.nav-dropdown:not([open]) .nav-dropdown-links {
+  display: none;
+}
 .arena-header .nav-dropdown-links {
   position: absolute;
   top: calc(100% + 8px);
@@ -98,16 +140,46 @@ input:focus-visible, button:focus-visible, a:focus-visible {
   background: var(--bg);
   box-shadow: var(--shadow);
 }
-.nav-dropdown-links a, .nav-dropdown-links button { padding: 10px 12px; text-align: left; text-decoration: none; }
-.nav-dropdown-links a:hover, .nav-dropdown-links button:hover { background: var(--accent-bg); }
-.nav-dropdown summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.auth-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
-.home-page { padding: 24px; }
-.home-page h1 { line-height: 1.15; }
-.home-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 32px; }
+.nav-dropdown-links a,
+.nav-dropdown-links button {
+  padding: 10px 12px;
+  text-align: left;
+  text-decoration: none;
+}
+.nav-dropdown-links a:hover,
+.nav-dropdown-links button:hover {
+  background: var(--accent-bg);
+}
+.nav-dropdown summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+}
+.home-page {
+  padding: 24px;
+}
+.home-page h1 {
+  line-height: 1.15;
+}
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 32px;
+}
 @media (max-width: 480px) {
-  .auth-page { padding: 24px 16px; }
-  .auth-panel { padding: 24px 16px; }
+  .auth-page {
+    padding: 24px 16px;
+  }
+  .auth-panel {
+    padding: 24px 16px;
+  }
 }
 
 .counter {
@@ -279,7 +351,7 @@ input:focus-visible, button:focus-visible, a:focus-visible {
 
   &::before,
   &::after {
-    content: "";
+    content: '';
     position: absolute;
     top: -4.5px;
     border: 5px solid transparent;
@@ -707,6 +779,8 @@ input:focus-visible, button:focus-visible, a:focus-visible {
 .matchCancelButton:hover {
   border: 1px solid var(--accent);
   cursor: pointer;
+}
+
 .deck-builder-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

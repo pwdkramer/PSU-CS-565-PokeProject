@@ -25,7 +25,9 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 const port = process.env.PORT || 5001;
-const db = new DB(process.env.DATABASE_PATH || path.join(__dirname, '..', 'pokemon-tcg.db'));
+const db = new DB(
+  process.env.DATABASE_PATH || path.join(__dirname, '..', 'pokemon-tcg.db'),
+);
 installAuth(app, db);
 
 const Endpoint = 'https://api.tcgdex.net/v2/en';
@@ -128,7 +130,8 @@ app.get('/api/cardimgs', async (req, res) => {
 
 app.get('/api/deck', async (req, res) => {
   try {
-    const cards = await getSet();
+    // changed to getCards so that we have the meta data needed to verify the decks
+    const cards = await getCards();
 
     return res.status(200).json({
       payload: cards,
