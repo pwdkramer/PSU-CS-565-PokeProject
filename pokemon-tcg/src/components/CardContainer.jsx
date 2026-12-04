@@ -40,35 +40,36 @@ export default memo(function CardContainer({
 
   return (
     <ul id={id} className={classes}>
-      {cards.map((card) => {
+      {cards.map((card, index) => {
         const { id, image, name, instanceId, damageCounters, statuses } =
           card ?? {};
+        // Catalogue IDs repeat when a deck contains multiple copies. Prefer
+        // the per-card instance ID so React keeps each card's DOM node distinct.
+        const cardKey = instanceId ?? card?.copyId ?? `${id ?? 'card'}-${index}`;
 
-        {
-          if (image) {
-            return (
-              <Card
-                key={card.copyId ?? card.id}
-                id={id}
-                instanceId={instanceId}
-                image={image}
-                name={name}
-                highres={true}
-                selected={selectedCardId === id}
-                registerCardRef={registerCardRef}
-                onClick={onCardClick ? () => onCardClick(card) : undefined}
-                actionLabel={actionLabel}
-                draggable={draggable}
-                canDrop={canDrop}
-                onCardDrop={onCardDrop}
-                damageCounters={damageCounters}
-                statusEffects={statuses}
-              />
-            );
-          }
-
-          return <CardSlot id={id} canDrop={canDrop} onCardDrop={onCardDrop} />;
+        if (image) {
+          return (
+            <Card
+              key={cardKey}
+              id={id}
+              instanceId={instanceId}
+              image={image}
+              name={name}
+              highres={true}
+              selected={selectedCardId === id}
+              registerCardRef={registerCardRef}
+              onClick={onCardClick ? () => onCardClick(card) : undefined}
+              actionLabel={actionLabel}
+              draggable={draggable}
+              canDrop={canDrop}
+              onCardDrop={onCardDrop}
+              damageCounters={damageCounters}
+              statusEffects={statuses}
+            />
+          );
         }
+
+        return <CardSlot key={cardKey} id={id} canDrop={canDrop} onCardDrop={onCardDrop} />;
       })}
     </ul>
   );

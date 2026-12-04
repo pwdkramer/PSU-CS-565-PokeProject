@@ -25,18 +25,10 @@ const getEndpoint = (dataType) => {
       return '/api/deck';
     case 'decks':
       return '/api/decks';
-    case 'battleArena':
-      return '/api/battle';
   }
 };
 
 const parseData = async function parseAnyRawHttpData(dataType, data) {
-  if (dataType === 'battleArena') {
-    const [shuffleCount, shuffled] = await shuffle(data, true);
-
-    return shuffled.map((card) => buildRawCard(card));
-  }
-
   if (dataType === 'deckbuild') {
     return data.map((card) => buildRawCard(card));
   }
@@ -87,6 +79,41 @@ async function loadDeckBuilder() {
   return { ...cards, decks: decks.data };
 }
 
+async function loadBattleArena() {
+  await requireUser();
+  const [catalogue, savedDecks] = await Promise.all([
+    fetchCards('deckbuild'),
+    fetchCards('decks'),
+  ]);
+  if (catalogue.error) return catalogue;
+  if (savedDecks.error) return savedDecks;
+
+  const selectedIds = savedDecks.data.deck1;
+  if (!Array.isArray(selectedIds) || selectedIds.length !== 60) {
+    return {
+      data: null,
+      error: 'Save a complete 60-card deck in Deck 1 before entering the battle arena.',
+    };
+  }
+
+  const cardsById = new Map(
+    catalogue.data.map((card) => [card.identification?.id ?? card.id, card]),
+  );
+  const deck = selectedIds.map((id, index) => {
+    const card = cardsById.get(id);
+    return card ? { ...card, instanceId: `${card.instanceId ?? id}-${index}` } : null;
+  });
+  if (deck.some((card) => !card)) {
+    return {
+      data: null,
+      error: 'Deck 1 contains cards missing from the current catalogue. Open the deck builder and save it again.',
+    };
+  }
+
+  const [, shuffled] = await shuffle(deck, true);
+  return { data: shuffled, error: null };
+}
+
 // reactrouter's way of handling routes. See https://reactrouter.com/start/data/routing
 // loaders get called by react framework when page requested
 const router = createBrowserRouter([
@@ -135,10 +162,7 @@ const router = createBrowserRouter([
       {
         path: 'battleArena',
         Component: BattleArena,
-        loader: async () => {
-          await requireUser();
-          return fetchCards('battleArena');
-        },
+        loader: loadBattleArena,
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {
