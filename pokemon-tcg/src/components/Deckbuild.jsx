@@ -12,8 +12,10 @@ export default function Deckbuild() {
   const navigate = useNavigate();
   const availableCards = (data ?? []).map((card) => ({
     ...card,
-    id: card.identification.id,
-    image: card.identification.imageLocation,
+    // buildRawCard currently returns flattened card fields; support older
+    // nested Identification-shaped payloads while routes migrate.
+    id: card.identification?.id ?? card.id,
+    image: card.identification?.imageLocation ?? card.image,
   }));
   const [search, setSearch] = useState('');
   const [savedDecks, setSavedDecks] = useState(decks ?? {});

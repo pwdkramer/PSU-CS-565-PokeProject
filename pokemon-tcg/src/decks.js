@@ -24,7 +24,7 @@ export function installDeckRoutes(app, db, getCards) {
     } catch {
       return res.status(503).json({ payload: 'Card catalogue unavailable. Please try again.' });
     }
-    const cardsById = new Map(cards.map((card) => [card.identification.id, card]));
+    const cardsById = new Map(cards.map((card) => [card.identification?.id ?? card.id, card]));
     if (cardIds.some((id) => !cardsById.has(id))) {
       return res.status(400).json({ payload: 'The deck contains an unknown card ID.' });
     }

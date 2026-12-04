@@ -28,6 +28,15 @@ test('shared deck validation uses card metadata, counts by name, and exempts onl
   assert.deepEqual(getDeckValidation([basic, basic, basic, basic, alternate]).overLimitNames, [basic.name]);
 });
 
+test('shared validation also accepts the flattened card shape returned by the current API', () => {
+  const flatBasic = { id: 'base1-58', name: 'Pikachu', category: 'Pokemon', stage: 'Basic' };
+  const flatEnergy = { id: 'base1-100', name: 'Lightning Energy', category: 'Energy', energyType: 'Normal' };
+  const flatSpecial = { id: 'base1-96', name: 'Double Colorless Energy', category: 'Energy', energyType: 'Special' };
+  const deck = [flatBasic, ...Array(59).fill(flatEnergy)];
+  assert.deepEqual(getDeckValidation(deck), { hasCorrectSize: true, hasBasicPokemon: true, overLimitNames: [] });
+  assert.deepEqual(getDeckValidation([flatBasic, ...Array(5).fill(flatSpecial)]).overLimitNames, [flatSpecial.name]);
+});
+
 test('deck slots persist across reopening, preserve duplicates, and keep users and other slots separate', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'poke-decks-'));
   const filename = path.join(directory, 'test.db');

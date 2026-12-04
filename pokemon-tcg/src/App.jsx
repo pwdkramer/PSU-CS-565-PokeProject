@@ -80,7 +80,7 @@ async function loadDeckBuilder() {
   const [cards, decks] = await Promise.all([fetchCards('deckbuild'), fetchCards('decks')]);
   if (cards.error) return cards;
   if (decks.error) return decks;
-  const knownIds = new Set(cards.data.map((card) => card.identification.id));
+  const knownIds = new Set(cards.data.map((card) => card.identification?.id ?? card.id));
   if (Object.values(decks.data).some((ids) => ids.some((id) => !knownIds.has(id)))) {
     return { data: null, error: 'A saved deck contains cards unavailable in the current catalogue.' };
   }
@@ -123,10 +123,9 @@ const router = createBrowserRouter([
       {
         path: 'deckbuild',
         Component: Deckbuild,
-        loader: async () => {
-          await requireUser();
-          return fetchCards('deckbuild');
-        },
+        // Load the catalogue and saved deck slots together. The simpler
+        // catalogue-only loader dropped persisted decks after the main merge.
+        loader: loadDeckBuilder,
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {
