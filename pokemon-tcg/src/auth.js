@@ -8,7 +8,24 @@ const cookieOptions = {
   path: '/',
 };
 
-export function installAuth(app, db) {
+export function installAuth(app, db, maxAttempts = 10) {
+  const windowMs = 15 * 60 * 1000;
+  // Single-process development limit; restarting the API clears it.
+  const attempts = new Map();
+  const limitAttempts = (req, res, next) => {
+    const now = Date.now();
+    for (const [ip, entry] of attempts) {
+      if (entry.expiresAt <= now) attempts.delete(ip);
+    }
+    const entry = attempts.get(req.ip) ?? { count: 0, expiresAt: now + windowMs };
+    entry.count += 1;
+    attempts.set(req.ip, entry);
+    if (entry.count > maxAttempts) {
+      res.set('Retry-After', String(Math.ceil((entry.expiresAt - now) / 1000)));
+      return res.status(429).json({ payload: 'Too many sign-in attempts. Please try again later.' });
+    }
+    next();
+  };
   app.use('/api', express.json({ limit: '4kb' }));
   app.use('/api', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -29,7 +46,7 @@ export function installAuth(app, db) {
     return res.status(status).json({ payload: user });
   };
 
-  app.post('/api/auth/register', (req, res) => {
+  app.post('/api/auth/register', limitAttempts, (req, res) => {
     const { username, password, confirmPassword } = req.body ?? {};
     if (!db.isValidUsername(username) || !db.isValidPassword(password)) {
       return res.status(400).json({ payload: 'Use a username of 3–24 letters, numbers, or underscores and a password of 8–128 characters.' });
@@ -42,7 +59,7 @@ export function installAuth(app, db) {
     return signIn(req, res, user, 201);
   });
 
-  app.post('/api/auth/login', (req, res) => {
+  app.post('/api/auth/login', limitAttempts, (req, res) => {
     const { username, password } = req.body ?? {};
     const user = db.validateLogin(username, password);
     if (!user) return res.status(401).json({ payload: 'Incorrect username or password.' });

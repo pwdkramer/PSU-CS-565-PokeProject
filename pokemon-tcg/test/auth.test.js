@@ -6,6 +6,42 @@ import path from 'node:path';
 import DB, { User } from '../src/database/poke-tcg-db.js';
 import express from 'express';
 import { installAuth } from '../src/auth.js';
+import { installApiResponses } from '../src/api-responses.js';
+import { hashPassword, verifyPassword } from '../src/passwords.js';
+
+test('salted password verification rejects wrong passwords and malformed stored hashes', () => {
+  const { salt, passwordHash } = hashPassword('password123');
+  assert.equal(verifyPassword('password123', salt, passwordHash), true);
+  assert.equal(verifyPassword('wrongpassword', salt, passwordHash), false);
+  assert.equal(verifyPassword('password123', salt, 'invalid'), false);
+  assert.equal(verifyPassword('password123', undefined, undefined), false);
+});
+
+test('registration and login share a per-IP attempt limit', async () => {
+  const db = new DB(':memory:');
+  const app = express();
+  installAuth(app, db, 2);
+  installApiResponses(app);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (endpoint) => fetch(`${base}/api/auth/${endpoint}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'trainer', password: 'password123', confirmPassword: 'password123' }),
+  });
+  try {
+    assert.equal((await post('register')).status, 201);
+    assert.equal((await post('login')).status, 200);
+    const limited = await post('login');
+    assert.equal(limited.status, 429);
+    assert.ok(Number(limited.headers.get('retry-after')) > 0);
+    assert.match((await limited.json()).payload, /Too many/);
+    assert.equal((await post('register')).status, 429);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    db.database.close();
+  }
+});
 
 test('registration, credentials, and sessions survive reopening the database', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'poke-auth-'));
@@ -22,8 +58,13 @@ test('registration, credentials, and sessions survive reopening the database', (
     assert.equal(db.validateLogin('missing', 'password123'), false);
     assert.equal(db.validateLogin({}, []), false);
     const credential = db.database.prepare('SELECT * FROM credentials').get();
-    assert.equal(credential.password, 'password123');
-    assert.deepEqual(Object.keys(credential).sort(), ['password', 'user_id']);
+    assert.match(credential.salt, /^[a-f0-9]{32}$/);
+    assert.match(credential.password_hash, /^[a-f0-9]{128}$/);
+    assert.deepEqual(Object.keys(credential).sort(), ['password_hash', 'salt', 'user_id']);
+    const other = db.insertNewUser('other', 'password123');
+    const otherCredential = db.database.prepare('SELECT * FROM credentials WHERE user_id = ?').get(other.id);
+    assert.notEqual(credential.salt, otherCredential.salt);
+    assert.notEqual(credential.password_hash, otherCredential.password_hash);
     assert.equal(credential.user_id, user.id);
     assert.ok(!db.database.prepare('PRAGMA table_info(users)').all().some((column) => column.name === 'password'));
     const token = db.createSession(user);
@@ -47,8 +88,9 @@ test('registration, credentials, and sessions survive reopening the database', (
 test('HTTP registration → session → logout → login, with protected APIs', async () => {
   const db = new DB(':memory:');
   const app = express();
-  installAuth(app, db);
+  installAuth(app, db, 100);
   app.get('/api/private', (req, res) => res.json({ payload: req.user }));
+  installApiResponses(app);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -113,8 +155,18 @@ test('HTTP registration → session → logout → login, with protected APIs', 
     assert.equal(newLogin.status, 200);
     assert.deepEqual((await newLogin.json()).payload, user);
     const updatedCredential = db.database.prepare('SELECT * FROM credentials WHERE user_id = ?').get(user.id);
-    assert.notEqual(updatedCredential.password, originalCredential.password);
-    assert.equal(updatedCredential.password, 'newpassword');
+    assert.notEqual(updatedCredential.password_hash, originalCredential.password_hash);
+    assert.notEqual(updatedCredential.salt, originalCredential.salt);
+    assert.equal(verifyPassword('newpassword', updatedCredential.salt, updatedCredential.password_hash), true);
+    assert.equal('password' in updatedCredential, false);
+    const invalid = await fetch(`${base}/api/auth/register`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{broken',
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal((await invalid.json()).payload, 'Invalid JSON request body.');
+    const missing = await fetch(`${base}/api/missing`, { headers: { Cookie: newLogin.headers.get('set-cookie').split(';')[0] } });
+    assert.equal(missing.status, 404);
+    assert.equal((await missing.json()).payload, 'API endpoint not found.');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     db.database.close();

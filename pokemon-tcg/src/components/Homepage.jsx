@@ -8,6 +8,7 @@ export default function Homepage() {
       <div className="home-links">
         <Link className="arena-button" to="/cardview">Browse cards</Link>
         <Link className="arena-button" to="/deckbuild">Deck builder</Link>
+        <Link className="arena-button" to="/battleArena">Battle arena</Link>
       </div>
     </section>
   );

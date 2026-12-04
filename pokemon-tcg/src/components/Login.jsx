@@ -38,6 +38,9 @@ export default function Login() {
           ...(newPassword ? { confirmPassword: form.get('confirmPassword') } : {}),
         }),
       });
+      if (!response.headers.get('content-type')?.includes('application/json')) {
+        throw new Error('The server returned an unexpected response. Check that the API server is running.');
+      }
       const result = await response.json();
       if (!response.ok) throw new Error(result.payload);
       if (resetting) {
