@@ -43,9 +43,9 @@ export default memo(function CardContainer({
       {cards.map((card, index) => {
         const { id, image, name, instanceId, damageCounters, statuses } =
           card ?? {};
-        // Catalogue IDs repeat when a deck contains multiple copies. Prefer
-        // the per-card instance ID so React keeps each card's DOM node distinct.
-        const cardKey = instanceId ?? card?.copyId ?? `${id ?? 'card'}-${index}`;
+        // Deck copies have their own copyId, even when restored from the same
+        // catalogue card (and therefore sharing its instanceId).
+        const cardKey = card?.copyId ?? instanceId ?? `${id ?? 'card'}-${index}`;
 
         if (image) {
           return (
