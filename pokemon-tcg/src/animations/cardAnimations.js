@@ -1,8 +1,8 @@
-const CARD_ANI = Object.freeze({
+const CARD_ANIMATIONS = Object.freeze({
   AttackSelf: {
     action: [
-      { transform: 'translateY(+40px)', offset: 0.25 }, // offset is % of total duration
-      { transform: 'translateY(-120px)', offset: 0.6 },
+      { transform: 'translateX(20cqw)', offset: 0.25 }, // offset is % of total duration
+      { transform: 'translateX(-50cqw)', offset: 0.6 },
       { transform: 'translateY(0)' },
     ],
     timing: {
@@ -12,8 +12,8 @@ const CARD_ANI = Object.freeze({
   },
   AttackOpponent: {
     action: [
-      { transform: 'translateY(-40px)', offset: 0.25 }, // offset is % of total duration
-      { transform: 'translateY(+120px)', offset: 0.6 },
+      { transform: 'translateX(-20cqw)', offset: 0.25 }, // offset is % of total duration
+      { transform: 'translateX(50cqw)', offset: 0.6 },
       { transform: 'translateY(0)' },
     ],
     timing: {
@@ -51,4 +51,44 @@ const CARD_ANI = Object.freeze({
       iterations: 1,
     },
   },
+  CardFlipP1: {
+    action: [
+      { transform: 'perspective(800px) rotateY(0)' },
+      { transform: 'perspective(800px) rotateY(90deg)' },
+    ],
+
+    timing: {
+      duration: 300,
+      iterations: 1,
+      easing: 'ease-in',
+      fill: 'forwards', // locks the animation at the last transform position
+    },
+  },
+  CardFlipP2: {
+    action: [
+      { transform: 'perspective(800px) rotateY(90deg)' },
+      { transform: 'perspective(800px) rotateY(0)' },
+    ],
+
+    timing: {
+      duration: 300,
+      iterations: 1,
+      easing: 'ease-out',
+      fill: 'forwards', // locks the animation at the last transform position
+    },
+  },
+  TKO: {
+    action: [
+      { transform: 'rotate(0) scale(1)' },
+      { transform: 'rotate(360deg) scale(0)' },
+    ],
+
+    timing: {
+      duration: 500,
+      iterations: 1,
+      easing: 'ease-in',
+    },
+  },
 });
+
+export default CARD_ANIMATIONS;

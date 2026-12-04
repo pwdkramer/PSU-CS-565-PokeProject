@@ -1,21 +1,75 @@
 import Card from './Card';
+import CardSlot from './CardSlot';
+import { memo } from 'react';
 
-export default function CardContainer({ cards, onCardClick, actionLabel }) {
+/*
+  memo prevents this component from re-rendering on parent state change unless its 
+  props explicitly change: see https://react.dev/reference/react/memo
+*/
+
+// generate a empty id, image, name object for use in CardContainer.jsx
+export const getPlaceholder = function generatePlaceholderCard(
+  count,
+  idPrefix = '',
+) {
+  const cards = Array.from({ length: count }, (_, i) => {
+    return {
+      id: `${idPrefix}${i}`,
+      image: null,
+      name: null,
+      category: 'placeholder',
+    };
+  });
+
+  return cards;
+};
+
+export default memo(function CardContainer({
+  cards,
+  id,
+  onCardClick,
+  actionLabel,
+  selectedCardId,
+  registerCardRef,
+  classNames = [],
+  draggable = false,
+  canDrop = false,
+  onCardDrop,
+}) {
+  const classes = ['cardContainer', ...classNames].join(' ');
+
   return (
-    <ul className="cardContainer">
+    <ul id={id} className={classes}>
       {cards.map((card) => {
-        return (
-          <Card
-            key={card.copyId ?? card.id}
-            id={card.id}
-            image={card.image}
-            name={card.name}
-            highres={true}
-            onClick={() => onCardClick(card)}
-            actionLabel={actionLabel}
-          />
-        );
+        const { id, image, name, instanceId, damageCounters, statuses } =
+          card ?? {};
+
+        {
+          if (image) {
+            return (
+              <Card
+                key={card.copyId ?? card.id}
+                id={id}
+                instanceId={instanceId}
+                image={image}
+                name={name}
+                highres={true}
+                selected={selectedCardId === id}
+                registerCardRef={registerCardRef}
+                onClick={onCardClick ? () => onCardClick(card) : undefined}
+                actionLabel={actionLabel}
+                draggable={draggable}
+                canDrop={canDrop}
+                onCardDrop={onCardDrop}
+                damageCounters={damageCounters}
+                statusEffects={statuses}
+              />
+            );
+          }
+
+          return <CardSlot id={id} canDrop={canDrop} onCardDrop={onCardDrop} />;
+        }
       })}
     </ul>
   );
-}
+});

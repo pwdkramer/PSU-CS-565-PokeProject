@@ -16,7 +16,7 @@ import {
   cardGroups,
 } from './actions.js';
 
-import { RawEnergyCard } from './rawCard.js';
+import { RawEnergyCard } from './RawCard.js';
 
 export const ABILITY_EFFECTS = Object.freeze({
   'base1-1': {

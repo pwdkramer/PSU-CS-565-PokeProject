@@ -1,5 +1,9 @@
 import { statusEffects } from './actions.js';
+import { ATTACK_EFFECTS } from './attacks.js';
+import { ABILITY_EFFECTS } from './abilities.js';
+import { TRAINER_EFFECTS } from './trainers.js';
 
+/* // Replaced to flatten the card objects for serialization 
 export class Identification {
   category = '';
   id = '';
@@ -21,8 +25,9 @@ export class EvolveFrom {
   name = null;
   stage = 0;
 
-  constructor({ evolveFrom, stage }) {
+  constructor({ evolveFrom, evolveFromId, stage }) {
     this.name = evolveFrom ?? null;
+    this.id = evolveFromId ?? null;
     const lastCharNum = Number(stage?.[stage.length - 1]);
 
     if (stage === 'Basic') {
@@ -34,112 +39,159 @@ export class EvolveFrom {
     }
   }
 
-  mapId(cardsList) {
-    if (this.stage > 0) {
-      cardsList.some((card) => {
-        const {
-          identification: { id },
-          name,
-        } = card;
-        if (name === this.name) {
-          this.id = id;
-          return true; // early exit
-        }
-        return false;
-      });
-    }
-  }
-
   isEvolved() {
     return this.stage > 0;
   }
+}*/
+
+// all card types share these identifiation attributes
+class BaseCard {
+  // identification
+  category = '';
+  id = '';
+  image = '';
+  localId = '';
+  rarity = '';
+  instanceId = ''; // unique value for all cards
+
+  constructor(rawData) {
+    ({
+      category: this.category,
+      id: this.id,
+      image: this.image,
+      localId: this.localId,
+      rarity: this.rarity,
+      instanceId: this.instanceId,
+    } = rawData);
+
+    this.instanceId ??= crypto.randomUUID();
+  }
+
+  isPokemonCard() {
+    return this.category === 'Pokemon';
+  }
+
+  isTrainerCard() {
+    return this.category === 'Trainer';
+  }
+
+  isEnergyCard() {
+    return this.category === 'Energy';
+  }
 }
 
-export class RawPokemonCard {
-  identification = null; // Identification instance
-  evolveFrom = null;
+export class RawPokemonCard extends BaseCard {
+  // evolve from info
+  evolveFrom = '';
+  evolveFromId = '';
+  stage = 0;
 
   name = '';
   hp = 0;
+  maxhp = 0;
+  damageCounters = 0;
+
+  retreat = 1;
 
   types = [];
   abilities = [];
   attacks = [];
   weaknesses = [];
+  resistances = [];
 
   attachedEnergy = []; // energy cards
-  statuses = [];
+  statuses = []; // {name: 'poison', turnsRemaining: 1}
 
   constructor(rawData) {
-    this.identification = new Identification(rawData);
-    this.evolveFrom = new EvolveFrom(rawData);
+    // only keep info we need
+    super(rawData);
 
-    const { name, hp, types, abilities, attacks, weaknesses } = rawData;
-    this.name = name;
-    this.hp = hp;
-    this.types = types;
-    this.abilities = abilities;
-    this.attacks = attacks;
-    this.weaknesses = weaknesses;
+    ({
+      evolveFrom: this.evolveFrom,
+      evolveFromId: this.evolveFromId,
+      stage: this.stage,
+    } = rawData);
+    ({
+      name: this.name,
+      hp: this.hp,
+      types: this.types = [],
+      abilities: this.abilities,
+      attacks: this.attacks,
+      weaknesses: this.weaknesses = [],
+      resistances: this.resistances = [],
+      retreat: this.retreat,
+    } = rawData);
+
+    this.maxhp = this.hp;
+    this.damageCounters = 0;
+
+    this.types = rawData.types ?? [];
+    this.weaknesses = rawData.weaknesses ?? [];
+    this.resistances = rawData.resistances ?? [];
 
     this.attachedEnergy = []; // energy cards
     this.statuses = [];
+
+    this.setupAttacks();
+    this.setupAbilities();
   }
 
-  isEvolved() {
-    return this.evolveFrom?.isEvolved() ?? false;
+  setupAttacks() {
+    // rawAttacks from http get is array of objects, one object for each attack
+    const parsedAttacks = ATTACK_EFFECTS[this.id] ?? {};
+
+    this.attacks = this.attacks?.map((attack) => {
+      const parsedAttack = parsedAttacks[attack.name] ?? [];
+      attack['parsed'] = parsedAttack;
+      return attack;
+    });
   }
 
-  getStage() {
-    return this.evolveFrom?.stage ?? 0;
-  }
+  setupAbilities() {
+    // parse abilities into structured form and insert as 'parsed' in this.abilities
+    const parsedAbilities = ABILITY_EFFECTS[this.id] ?? {};
 
-  getAttachedEnergy() {
-    return this.attachedEnergy;
-  }
-
-  getStatusEffects() {
-    return this.statuses;
-  }
-
-  hasPokemonPower() {
-    return this.abilities ? true : false;
-  }
-
-  canUsePokemonPower() {
-    // blocked if asleep, confused, or paralyzed
-    if (!this.hasPokemonPower()) return false;
-
-    const current = this.getStatusEffects();
-    return (
-      !current.includes(statusEffects.sleep) &&
-      !current.includes(statusEffects.confused) &&
-      !current.includes(statusEffects.paralyze)
-    );
+    this.abilities = this.abilities?.map((ability) => {
+      const parsedAbility = parsedAbilities[ability.name] ?? [];
+      ability['parsed'] = parsedAbility;
+      return ability;
+    });
   }
 }
 
-export class RawTrainerCard {
-  identification = null;
-
+export class RawTrainerCard extends BaseCard {
   name = '';
   effect = '';
+  canPlay = null;
+  parsed = null;
 
   constructor(rawData) {
-    this.identification = new Identification(rawData);
+    super(rawData);
+
     ({ name: this.name, effect: this.effect } = rawData);
+
+    this.setupEffect();
+  }
+
+  setupEffect() {
+    const { canPlay = () => true, actions = [] } =
+      TRAINER_EFFECTS[this.id] ?? {};
+
+    this.canPlay = canPlay;
+    this.parsed = actions;
   }
 }
 
-export class RawEnergyCard {
-  identification = null;
-
+export class RawEnergyCard extends BaseCard {
   name = '';
-  energyType = ''; // Normal or Special
+  energyType = ''; // Base or Special (only base1-96)
+  shortName = ''; // trimmed off the ' Energy' part for xomparison across other metrics
 
   constructor(rawData) {
-    this.identification = new Identification(rawData);
+    super(rawData);
+
     ({ name: this.name, energyType: this.energyType } = rawData);
+    this.shortName = this.name.replace(' Energy', '');
   }
 }
 
@@ -147,18 +199,83 @@ export const buildRawCard = function buildRawCardFromHttpData(rawData) {
   const { category } = rawData;
   switch (category) {
     case 'Pokemon':
-      return new RawPokemonCard(rawData);
+      return JSON.parse(JSON.stringify(new RawPokemonCard(rawData))); // turns out having methods attached to obj doesn't work well with react
     case 'Trainer':
-      return new RawTrainerCard(rawData);
+      return JSON.parse(JSON.stringify(new RawTrainerCard(rawData)));
     case 'Energy':
-      return new RawEnergyCard(rawData);
+      return JSON.parse(JSON.stringify(new RawEnergyCard(rawData)));
   }
 };
 
-export const updateCardFields = function setEvolvesFromId(cardarray) {
-  cardarray.forEach((card) => {
-    if (card.identification.category === 'Pokemon') {
-      card.evolveFrom.mapId(cardarray);
+export const hasPokemonPower = (card) => {
+  return card.abilities ? true : false;
+};
+
+export const canUsePokemonPower = (card) => {
+  // blocked if asleep, confused, or paralyzed
+
+  if (!hasPokemonPower(card)) return false;
+
+  const current = card.statuses;
+  return (
+    !current.includes(statusEffects.sleep) &&
+    !current.includes(statusEffects.confused) &&
+    !current.includes(statusEffects.paralyze)
+  );
+};
+
+export const getStage = (card) => {
+  // return integer representation
+  if (card.category !== 'Pokemon') return 0;
+  if (card.stage === 'Basic') return 0;
+  return Number(card.stage.replace('Stage', ''));
+};
+
+export const verifyEnergyRequirement = (energy, cost) => {
+  // cost comes as 'Water' while energy.name = 'Water Energy'
+  // cost of type Colorless is satisfied by any energy card
+  let isValid = true;
+  const ehistogram = {};
+  energy.forEach(({ shortName }) => {
+    if (shortName === 'Double Colorless') {
+      const newName = 'Colorless';
+      Object.hasOwn(ehistogram, newName)
+        ? (ehistogram[newName] += 2)
+        : (ehistogram[newName] = 2);
+    } else {
+      Object.hasOwn(ehistogram, shortName)
+        ? (ehistogram[shortName] += 1)
+        : (ehistogram[shortName] = 1);
     }
   });
+
+  const chistogram = {};
+  cost.forEach((e) => {
+    Object.hasOwn(chistogram, e) ? (chistogram[e] += 1) : (chistogram[e] = 1);
+  });
+
+  Object.entries(chistogram).forEach(([key, value]) => {
+    if (key !== 'Colorless') {
+      const valid = Object.hasOwn(ehistogram, key)
+        ? ehistogram[key] >= value
+        : false;
+
+      valid && (ehistogram[key] -= value);
+
+      isValid &&= valid;
+    }
+  });
+
+  console.log(chistogram, ehistogram);
+
+  if (isValid && Object.hasOwn(chistogram, 'Colorless')) {
+    // now check for colorless requirement (any card that's left over)
+    const sum = Object.entries(ehistogram).reduce((acc, [key, value]) => {
+      return acc + value;
+    }, 0);
+
+    isValid &&= sum >= chistogram['Colorless'];
+  }
+
+  return isValid;
 };

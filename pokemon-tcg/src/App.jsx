@@ -5,6 +5,11 @@ import Main from './components/Main';
 import Homepage from './components/Homepage';
 import Cardview from './components/Cardview';
 import Deckbuild from './components/Deckbuild';
+import BattleArena from './components/BattleArena';
+import shuffle from './helpers/shuffle.js';
+import ErrorPage from './components/ErrorPage.jsx';
+import { buildRawCard } from './types/RawCard.js';
+
 import './App.css';
 
 // internal routes sent to server.js
@@ -16,7 +21,19 @@ const getEndpoint = (dataType) => {
       return '/api/deck';
     case 'decks':
       return '/api/decks';
+    case 'battleArena':
+      return '/api/battle';
   }
+};
+
+const parseData = async function parseAnyRawHttpData(dataType, data) {
+  if (dataType === 'battleArena') {
+    const [shuffleCount, shuffled] = await shuffle(data, true);
+
+    return shuffled.map((card) => buildRawCard(card));
+  }
+
+  return data;
 };
 
 // main data loader. If an error occurs, then it sets the error attribute to
@@ -26,17 +43,19 @@ const fetchCards = async function fetchCards(dataType) {
     const endpoint = getEndpoint(dataType);
     const response = await fetch(endpoint);
     if (response.status === 401) throw redirect('/');
-    const data = await response.json();
+    const rawdata = await response.json();
     
     if (!response.ok) {
       return {
         data: null,
-        error: data.payload,
+        error: rawdata.payload,
       };
     }
 
+    const data = await parseData(dataType, rawdata.payload);
+
     return {
-      data: data.payload,
+      data: data,
       error: null,
     };
   } catch (err) {
@@ -71,6 +90,7 @@ const router = createBrowserRouter([
   },
   {
     Component: Main,
+    ErrorBoundary: ErrorPage,
     loader: requireUser,
     HydrateFallback: () => <p role="status">Loading…</p>,
     children: [
@@ -97,6 +117,16 @@ const router = createBrowserRouter([
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {
           return <p role="status">Loading Deck Builder ...</p>;
+        },
+      },
+      {
+        path: 'battleArena',
+        Component: BattleArena,
+        loader: async () => { await requireUser(); return fetchCards('battleArena'); },
+        // this is supposed to render during loading events.
+        // See https://reactrouter.com/start/framework/route-module#hydratefallback
+        HydrateFallback: () => {
+          return <p role="status">Loading Battle Arena ...</p>;
         },
       },
     ],
