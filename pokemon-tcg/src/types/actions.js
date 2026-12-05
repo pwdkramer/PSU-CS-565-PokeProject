@@ -554,8 +554,8 @@ export class DamageCounterMultiplier extends ActionBase {
 
   execute(context) {
     const attacker = context.player.active;
-    const victim = targets.get(this.target, context);
-    const counterSrc = targets.get(this.counterTarget, context);
+    const victim = targets.get(this.target, context)?.[0];
+    const counterSrc = targets.get(this.counterTarget, context)?.[0];
     const counterCount = counterSrc.damageCounters;
 
     // - sign used to set extraDamage as negative bc damage is always negative
@@ -563,7 +563,10 @@ export class DamageCounterMultiplier extends ActionBase {
     const { isCriticalHit, resistanceModifier, totalDamage } =
       checkDamageModifiers(attacker, victim, this.baseDamage);
 
-    const { finalDamage } = inflictDamage(victim, totalDamage + extraDamage);
+    const { totalDamage: finalDamage } = inflictDamage(
+      victim,
+      totalDamage + extraDamage,
+    );
 
     return [
       {
