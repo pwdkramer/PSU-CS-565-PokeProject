@@ -1,7 +1,7 @@
 export default function TurnBanner({ text, setTurnBannerText }) {
   return (
     text &&
-    <div className="turnBannerContainer">
+    <div className="noticeContainer">
       <div
         className="turnBanner"
         onAnimationEnd={() => setTurnBannerText(null)}
