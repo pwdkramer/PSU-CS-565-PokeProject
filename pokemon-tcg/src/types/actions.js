@@ -1,5 +1,6 @@
 import { inflictDamage, checkDamageModifiers } from '../helpers/damageUtils.js';
 import { randGenInt, randGenInt2 } from '../helpers/randGen.js';
+import shuffle from '../helpers/shuffle.js';
 
 export const statusEffects = Object.freeze({
   sleep: 'sleep',
@@ -256,12 +257,12 @@ export class DamageAction extends ActionBase {
           ret.push(
             ...(this.onHit?.map((chain) => {
               return chain.execute(context);
-            }) ?? []),
+            }) ?? [])
           );
         }
 
         return ret;
-      }),
+      })
     );
 
     return results.flat(Infinity);
@@ -298,13 +299,13 @@ export class CoinFlipAction extends ActionBase {
       results.push(
         ...(this.onSuccess?.map((chain) => {
           return chain.execute(context);
-        }) ?? []),
+        }) ?? [])
       );
     } else {
       results.push(
         ...(this.onFail?.map((chain) => {
           return chain.execute(context);
-        }) ?? []),
+        }) ?? [])
       );
     }
 
@@ -435,7 +436,7 @@ export class StatusAction extends ActionBase {
           name: this.effect,
           turnsRemaining: this.duration,
         };
-      }),
+      })
     );
 
     return results;
@@ -479,7 +480,7 @@ export class DiscardEnergyAction extends ActionBase {
     results.push(
       ...(this.onSuccess?.map((chain) => {
         return chain.execute(context);
-      }) ?? []),
+      }) ?? [])
     );
 
     return results.flat(Infinity);
@@ -510,7 +511,7 @@ export class BenchSwap extends ActionBase {
       const index = randGenInt2(0, count);
       const benchCard = options[index];
       const position = bench.findIndex(
-        (item) => item.instanceId === benchCard.instanceId,
+        (item) => item.instanceId === benchCard.instanceId
       );
 
       results.push({
@@ -655,7 +656,7 @@ export class ExtraEnergyDamage extends ActionBase {
     damagePer,
     energyCap,
     baseDamage,
-    originalCost,
+    originalCost
   ) {
     super();
 
@@ -681,7 +682,7 @@ export class ExtraEnergyDamage extends ActionBase {
 
     const extraDamage = Math.min(
       filteredEnergy.length - this.originalCost,
-      this.energyCap,
+      this.energyCap
     );
     const inflictedDamage = totalDamage + extraDamage;
     const { finalDamage } = inflictDamage(defender, inflictedDamage);
@@ -743,7 +744,7 @@ export class CustomAction extends ActionBase {
         break;
       default:
         throw new Error(
-          `Unexpected attack passed to CustomAction: ${this.name}`,
+          `Unexpected attack passed to CustomAction: ${this.name}`
         );
     }
   }
@@ -765,7 +766,7 @@ export class MoveCardsAction extends ActionBase {
     count,
     upTo = false,
     selection = 'top',
-    filter = null,
+    filter = null
   ) {
     super();
 
@@ -789,10 +790,37 @@ export class Shuffle extends ActionBase {
     super();
 
     this.target = target;
-    this.what = what;
+    this.what = what; // cardgroup
   }
 
-  execute(context) {}
+  execute(context) {
+    let shuffleCards = [];
+    let victims = [];
+    const ret = {type: shuffle};
+    
+    if (this.target === targets.self) {
+      victims = [context.player];
+    } else if (this.target === targets.opponent) {
+      victims = [context.opponent];
+    } else if (this.target === targets.both) {
+      victims = [context.player, context.opponent];
+    }
+
+    if (this.what === cardGroups.deck) {
+      shuffleCards = victims.map((victim) => {
+        return victim.deck;
+      });
+    } else if (this.what === cardGroups.deckPlusHand) {
+      shuffleCards = victims.map((victim) => {
+        return [...victim.deck, ...victim.hand];
+      });
+    }
+
+    shuffleCards = shuffleCards.flat(Infinity); // just in case
+    const out = shuffle(shuffleCards, false);
+
+
+  }
 }
 
 export class Show extends ActionBase {

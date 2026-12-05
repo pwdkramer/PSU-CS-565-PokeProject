@@ -16,6 +16,7 @@ import {
   checkForResistance,
 } from '../helpers/damageUtils.js';
 import TurnChecklist from '../types/turnChecklist.js';
+import TurnBanner from './TurnBanner.jsx';
 
 const STARTINGHANDSIZE = 7;
 
@@ -28,15 +29,16 @@ export default function BattleArena() {
   const turnCheckRef = useRef(null);
 
   const [turnBtnText, setTurnBtnText] = useState('End Turn');
+  const [turnBannerText, setTurnBannerText] = useState('Preliminary Round');
   const [matchMakingStatus, setMatchMakingStatus] = useState('searching');
   const [turnCount, setTurnCount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [selected, setSelected] = useState(null);
   const [opponentBench, setOpponentBench] = useState(
-    getPlaceholder(5, 'opponentBench'),
+    getPlaceholder(5, 'opponentBench')
   );
   const [opponentActive, setOpponentActive] = useState(
-    getPlaceholder(1, 'opponentActive'),
+    getPlaceholder(1, 'opponentActive')
   );
   const [selfActive, setSelfActive] = useState(getPlaceholder(1, 'selfActive'));
   const [selfBench, setSelfBench] = useState(getPlaceholder(5, 'selfBench'));
@@ -48,7 +50,7 @@ export default function BattleArena() {
   const [battleAbility, setBattleAbility] = useState({});
 
   const player = useRef(
-    new Player(selfActive[0], selfBench, selfHand, selfDeck, selfDiscard, null),
+    new Player(selfActive[0], selfBench, selfHand, selfDeck, selfDiscard, null)
   );
 
   const drawCard = useCallback(() => {
@@ -70,7 +72,7 @@ export default function BattleArena() {
       selfHand,
       selfDeck,
       selfDiscard,
-      selected,
+      selected
     );
   };
   const registerCardRef = useCallback((id, node) => {
@@ -111,11 +113,11 @@ export default function BattleArena() {
         return; // only 1 retreat allowed per turn
       }
     },
-    [selfActive],
+    [selfActive]
   );
   const onAbilityClickHandler = useCallback(
     async (ability) => {},
-    [selected, isAnimating],
+    [selected, isAnimating]
   );
   const onAttackClickHandler = useCallback(
     (attack) => {
@@ -143,7 +145,7 @@ export default function BattleArena() {
       updatePlayer();
       socket.emit(socketEvents.attack, player.current, attack);
     },
-    [selected, isAnimating, selfActive, opponentActive],
+    [selected, isAnimating, selfActive, opponentActive]
   );
   const animateAttack = useCallback(async (attacker, defender, type) => {
     // type self means this player is attacking
@@ -158,7 +160,7 @@ export default function BattleArena() {
         : CARD_ANIMATIONS.AttackOpponent;
     const attackAnimation = attackingCard.animate(
       animation.action,
-      animation.timing,
+      animation.timing
     );
     await attackAnimation.finished;
 
@@ -168,7 +170,7 @@ export default function BattleArena() {
         : CARD_ANIMATIONS.DamagedSelf;
     const defendAnimation = defendingCard.animate(
       defendingAnimation.action,
-      defendingAnimation.timing,
+      defendingAnimation.timing
     );
     await defendAnimation.finished;
 
@@ -305,11 +307,11 @@ export default function BattleArena() {
         nextHand,
         selfDeck,
         selfDiscard,
-        selected,
+        selected
       );
       socket.emit(socketEvents.battleUpdate, player.current);
     },
-    [selfHand, selfBench, selfActive, selected],
+    [selfHand, selfBench, selfActive, selected]
   );
   const endTurnClickHandler = useCallback(() => {
     console.log('into endturnclick', selfActive[0].category);
@@ -376,6 +378,8 @@ export default function BattleArena() {
         ? setTurnBtnText('End Turn')
         : setTurnBtnText('Awaiting Opponent');
 
+      isMyTurn ? setTurnBannerText('Your Turn') : setTurnBannerText('Opponent Turn')
+
       setTurnCount((prev) => prev + 1);
       if (isMyTurn) {
         drawCard();
@@ -396,12 +400,12 @@ export default function BattleArena() {
         ? await animateAttack(
             myContext.attacker,
             theirContext.attacker,
-            historyType,
+            historyType
           )
         : await animateAttack(
             theirContext.attacker,
             myContext.attacker,
-            historyType,
+            historyType
           );
 
       setHistory((prev) => {
@@ -418,7 +422,9 @@ export default function BattleArena() {
                   resistanceModifier,
                 } = action;
                 return {
-                  text: `${attacker}: attacks using ${attackName} for ${damage === 0 ? 'No' : damage} damage to ${defender}`,
+                  text: `${attacker}: attacks using ${attackName} for ${
+                    damage === 0 ? 'No' : damage
+                  } damage to ${defender}`,
                   timestamp: Date.now(),
                   historyType: historyType,
                 };
@@ -426,7 +432,9 @@ export default function BattleArena() {
               case 'coinFlipAction': {
                 const { attacker, success } = action;
                 return {
-                  text: `${attacker}: flips a coin ... it's a ${success ? 'SUCCESS' : 'FAIL'}`,
+                  text: `${attacker}: flips a coin ... it's a ${
+                    success ? 'SUCCESS' : 'FAIL'
+                  }`,
                   timestamp: Date.now(),
                   historyType: historyType,
                 };
@@ -443,7 +451,9 @@ export default function BattleArena() {
                 } = action;
 
                 return {
-                  text: `${attacker}: flips ${totalFlips} coin ... ${successCount} succeed! ${attacker} attacks using ${attackName} for ${damage === 0 ? 'No' : damage} damage to ${defender}`,
+                  text: `${attacker}: flips ${totalFlips} coin ... ${successCount} succeed! ${attacker} attacks using ${attackName} for ${
+                    damage === 0 ? 'No' : damage
+                  } damage to ${defender}`,
                   timestamp: Date.now(),
                   historyType: historyType,
                 };
@@ -488,7 +498,11 @@ export default function BattleArena() {
                 } = action;
 
                 return {
-                  text: `${attacker}: attacks using ${attackName} for ${extraDamage === 0 ? 'No' : extraDamage} extra damage due to the ${counterCount} damage counters on ${counterSrc} for a total of ${damage === 0 ? 'No' : damage} damage to ${defender}`,
+                  text: `${attacker}: attacks using ${attackName} for ${
+                    extraDamage === 0 ? 'No' : extraDamage
+                  } extra damage due to the ${counterCount} damage counters on ${counterSrc} for a total of ${
+                    damage === 0 ? 'No' : damage
+                  } damage to ${defender}`,
                   timestamp: Date.now(),
                   historyType: historyType,
                 };
@@ -511,7 +525,11 @@ export default function BattleArena() {
                   resistanceModifier,
                 } = action;
                 return {
-                  text: `${attacker}: uses ${attackName} for ${extraDamage === 0 ? 'No' : extraDamage} extra damage due to extra attached energy for a total of ${damage === 0 ? 'No' : damage} damage to ${defender}`,
+                  text: `${attacker}: uses ${attackName} for ${
+                    extraDamage === 0 ? 'No' : extraDamage
+                  } extra damage due to extra attached energy for a total of ${
+                    damage === 0 ? 'No' : damage
+                  } damage to ${defender}`,
                   timestamp: Date.now(),
                   historyType: historyType,
                 };
@@ -565,6 +583,10 @@ export default function BattleArena() {
             id="opponentActive"
           />
           <img id="arenaIcon" src="battle-arena.jpg" />
+          <TurnBanner
+            text={turnBannerText}
+            setTurnBannerText={setTurnBannerText}
+          />
           <button
             type="button"
             id="endTurnButton"
