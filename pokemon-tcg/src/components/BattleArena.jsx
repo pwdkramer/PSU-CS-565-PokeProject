@@ -210,6 +210,7 @@ export default function BattleArena() {
         (card) => card.instanceId === replacedId,
       );
 
+      const replaceCard = replacedActive ?? replacedBench;
       if (!replaceCard) return;
 
       // prevent dropping on self
