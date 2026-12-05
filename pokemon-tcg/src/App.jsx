@@ -69,12 +69,23 @@ const fetchCards = async function fetchCards(dataType) {
 
 async function loadDeckBuilder() {
   await requireUser();
-  const [cards, decks] = await Promise.all([fetchCards('deckbuild'), fetchCards('decks')]);
+  const [cards, decks] = await Promise.all([
+    fetchCards('deckbuild'),
+    fetchCards('decks'),
+  ]);
   if (cards.error) return cards;
   if (decks.error) return decks;
-  const knownIds = new Set(cards.data.map((card) => card.identification?.id ?? card.id));
-  if (Object.values(decks.data).some((ids) => ids.some((id) => !knownIds.has(id)))) {
-    return { data: null, error: 'A saved deck contains cards unavailable in the current catalogue.' };
+  const knownIds = new Set(
+    cards.data.map((card) => card.identification?.id ?? card.id),
+  );
+  if (
+    Object.values(decks.data).some((ids) => ids.some((id) => !knownIds.has(id)))
+  ) {
+    return {
+      data: null,
+      error:
+        'A saved deck contains cards unavailable in the current catalogue.',
+    };
   }
   return { ...cards, decks: decks.data };
 }
@@ -92,7 +103,8 @@ async function loadBattleArena() {
   if (!Array.isArray(selectedIds) || selectedIds.length !== 60) {
     return {
       data: null,
-      error: 'Save a complete 60-card deck in Deck 1 before entering the battle arena.',
+      error:
+        'Save a complete 60-card deck in Deck 1 before entering the battle arena.',
     };
   }
 
@@ -100,13 +112,16 @@ async function loadBattleArena() {
     catalogue.data.map((card) => [card.identification?.id ?? card.id, card]),
   );
   const deck = selectedIds.map((id, index) => {
-    const card = cardsById.get(id);
-    return card ? { ...card, instanceId: `${card.instanceId ?? id}-${index}` } : null;
+    const card = buildRawCard(cardsById.get(id));
+    return card
+      ? { ...card, instanceId: `${card.instanceId ?? id}-${index}` }
+      : null;
   });
   if (deck.some((card) => !card)) {
     return {
       data: null,
-      error: 'Deck 1 contains cards missing from the current catalogue. Open the deck builder and save it again.',
+      error:
+        'Deck 1 contains cards missing from the current catalogue. Open the deck builder and save it again.',
     };
   }
 

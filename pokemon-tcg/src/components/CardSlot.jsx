@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
-export default function CardSlot({ id, onCardDrop, canDrop = false}) {
+export default function CardSlot({ id, instanceId, onCardDrop, canDrop = false}) {
   const [isDragOver, setDragOver] = useState(false);
-  const myId = id;
+  const myId = instanceId;
   
   const handleDragOver = (e) => {
     if (canDrop) {
@@ -25,9 +25,9 @@ export default function CardSlot({ id, onCardDrop, canDrop = false}) {
     e.preventDefault();
     setDragOver(false);
     if (canDrop) {
-      const id = e.dataTransfer.getData('text/plain');  
-      if (id && onCardDrop) {
-        onCardDrop(id, myId); // call the drop action function if exists
+      const instanceId = e.dataTransfer.getData('text/plain');  
+      if (instanceId && onCardDrop) {
+        onCardDrop(instanceId, myId); // call the drop action function if exists
       }
     }
   };
