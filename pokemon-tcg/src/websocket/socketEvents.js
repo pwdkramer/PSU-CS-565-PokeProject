@@ -11,6 +11,7 @@ const socketEvents = Object.freeze({
   attack: 'attack',
   ability: 'ability',
   trainer: 'trainer',
+  gameover: 'gameover',
 });
 
 export default socketEvents;

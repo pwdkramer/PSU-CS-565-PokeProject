@@ -380,19 +380,20 @@ export default function BattleArena() {
       setOpponentBench(opponentContext.bench);
     });
     socket.on(socketEvents.yourTurn, (isMyTurn) => {
-      isMyTurn
-        ? setTurnBtnText('End Turn')
-        : setTurnBtnText('Awaiting Opponent');
-
-      isMyTurn
-        ? setTurnBannerText('Your Turn')
-        : setTurnBannerText('Opponent Turn');
-
       setTurnCount((prev) => prev + 1);
       if (isMyTurn) {
+        setTurnBtnText('End Turn');
+        setTurnBannerText('Your Turn');
         drawCard();
         turnCheckRef.current = new TurnChecklist();
+      } else {
+        setTurnBtnText('Awaiting Opponent');
+        setTurnBannerText('Opponent Turn');
       }
+    });
+    socket.on(socketEvents.gameover, (isWin, explanation) => {
+      const msg = isWin ? 'You Win' : 'You Lose';
+      setNotificationText(`${msg}\n${explanation}`);
     });
     socket.on(socketEvents.attack, async (myContext, theirContext, history) => {
       setSelfActive([myContext.attacker]);
@@ -554,7 +555,6 @@ export default function BattleArena() {
   }
 
   const isBoardInteractive = turnBtnText === 'End Turn' ? true : false; // this doesn't need to be state
-  console.log(notificationText);
 
   if (matchMakingStatus === 'battle') {
     return (
