@@ -8,14 +8,11 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import CARD_ANIMATIONS from '../animations/cardAnimations.js';
 import socket from '../websocket/socket.js';
 import socketEvents from '../websocket/socketEvents.js';
-import { GameContext } from '../types/gameContext.js';
 import Player from '../types/player.js';
 import { verifyEnergyRequirement, getStage } from '../types/RawCard.js';
-import {
-  checkForWeakness,
-  checkForResistance,
-} from '../helpers/damageUtils.js';
 import TurnChecklist from '../types/turnChecklist.js';
+import TurnBanner from './TurnBanner.jsx';
+import Notification from './Notification.jsx';
 
 const STARTINGHANDSIZE = 7;
 
@@ -25,9 +22,11 @@ export default function BattleArena() {
   const deck = data;
 
   const cardRefs = useRef(new Map());
-  const turnCheckRef = useRef(null);
+  const turnCheckRef = useRef(new TurnChecklist());
 
   const [turnBtnText, setTurnBtnText] = useState('End Turn');
+  const [turnBannerText, setTurnBannerText] = useState('Preliminary Round');
+  const [notificationText, setNotificationText] = useState(null);
   const [matchMakingStatus, setMatchMakingStatus] = useState('searching');
   const [turnCount, setTurnCount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -107,7 +106,7 @@ export default function BattleArena() {
       if (!verifyEnergyRequirement(attachedEnergy, cost)) return;
 
       if (turnCheckRef.current && !turnCheckRef.current.retreat()) {
-        window.alert('Only 1 Retreat Allowed Per Turn');
+        setNotificationText('Only 1 Retreat Allowed Per Turn');
         return; // only 1 retreat allowed per turn
       }
     },
@@ -136,7 +135,7 @@ export default function BattleArena() {
       // verify enough energy and of correc type is attached
       if (!verifyEnergyRequirement(attachedEnergy, cost)) return;
       if (turnCheckRef.current && !turnCheckRef.current.attack()) {
-        window.alert('Nice Try! Only 1 Attack Per Turn');
+        setNotificationText('Nice Try! Only 1 Attack Per Turn');
         return;
       }
 
@@ -244,7 +243,8 @@ export default function BattleArena() {
         turnCheckRef.current &&
         !turnCheckRef.current.attachEnergy()
       ) {
-        window.alert('Only 1 Energy Attachement Allowed Per Turn');
+        console.log('setNotification');
+        setNotificationText('Only 1 Energy Attachement Allowed Per Turn');
         return; // can only attach 1 energy per turn
       }
 
@@ -318,7 +318,7 @@ export default function BattleArena() {
   const endTurnClickHandler = useCallback(() => {
     console.log('into endturnclick', selfActive[0].category);
     if (selfActive[0].category === 'placeholder') {
-      window.alert('Active Card Slot (Attacker) Cannot Be Empty!');
+      setNotificationText('Active Card Slot (Attacker) Cannot Be Empty!');
       return; // must have card in this slot
     }
 
@@ -379,6 +379,10 @@ export default function BattleArena() {
       isMyTurn
         ? setTurnBtnText('End Turn')
         : setTurnBtnText('Awaiting Opponent');
+
+      isMyTurn
+        ? setTurnBannerText('Your Turn')
+        : setTurnBannerText('Opponent Turn');
 
       setTurnCount((prev) => prev + 1);
       if (isMyTurn) {
@@ -546,6 +550,7 @@ export default function BattleArena() {
   }
 
   const isBoardInteractive = turnBtnText === 'End Turn' ? true : false; // this doesn't need to be state
+  console.log(notificationText);
 
   if (matchMakingStatus === 'battle') {
     return (
@@ -567,6 +572,14 @@ export default function BattleArena() {
             id="opponentActive"
           />
           <img id="arenaIcon" src="battle-arena.jpg" />
+          <TurnBanner
+            text={turnBannerText}
+            setTurnBannerText={setTurnBannerText}
+          />
+          <Notification
+            notificationText={notificationText}
+            setNotificationText={setNotificationText}
+          />
           <button
             type="button"
             id="endTurnButton"
