@@ -3,7 +3,7 @@ import ScrollableCardContainer from './ScrollableCardContainer';
 import BattleHistory from './BattleHistory';
 import BattleActionsPanel from './BattleActionsPanel';
 import MatchMaking from './MatchMaking.jsx';
-import { useLoaderData } from 'react-router-dom';
+import { useLoaderData, useNavigate } from 'react-router-dom';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import CARD_ANIMATIONS from '../animations/cardAnimations.js';
 import socket from '../websocket/socket.js';
@@ -20,6 +20,8 @@ export default function BattleArena() {
   const { data, error } = useLoaderData();
 
   const deck = data;
+
+  const navigate = useNavigate();
 
   const cardRefs = useRef(new Map());
   const turnCheckRef = useRef(new TurnChecklist());
@@ -333,7 +335,9 @@ export default function BattleArena() {
   }, [selfActive]);
   const cancelSearchHandler = useCallback(() => {
     socket.emit(socketEvents.matchMakeCancel);
-    setMatchMakingStatus('battle'); // TEMPORARY!
+    navigate('/home');
+
+    // setMatchMakingStatus('battle'); // TEMPORARY!
   }, []);
 
   useEffect(() => {
