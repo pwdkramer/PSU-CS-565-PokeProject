@@ -96,7 +96,7 @@ export default function BattleArena() {
       setBattleActions(card.effect);
       setSelected(card);
     }
-  });
+  }, []);
   const onRetreatClickHandler = useCallback(
     (id) => {
       console.log('retreated called on', id);
