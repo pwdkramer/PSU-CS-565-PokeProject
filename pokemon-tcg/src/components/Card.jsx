@@ -22,7 +22,7 @@ export default function Card({
 }) {
   // onCardDrop used for evolve, moving, adding energy
   const [isDragOver, setDragOver] = useState(false);
-  const myId = id;
+  const myId = instanceId;
 
   const handleDragOver = (e) => {
     if (canDrop) {
@@ -45,9 +45,9 @@ export default function Card({
     e.preventDefault();
     setDragOver(false);
     if (canDrop) {
-      const id = e.dataTransfer.getData('text/plain');
-      if (id && onCardDrop) {
-        onCardDrop(id, myId); // call the drop action function if exists
+      const instanceId = e.dataTransfer.getData('text/plain');
+      if (instanceId && onCardDrop) {
+        onCardDrop(instanceId, myId); // call the drop action function if exists
       }
     }
   };
@@ -106,17 +106,17 @@ export default function Card({
 
   return (
     <li
-      key={id}
+      key={instanceId}
       className={classes.join(' ')}
       ref={(node) => registerCardRef?.(instanceId, node)}
       draggable={draggable}
       onDragStart={(e) => {
-        e.dataTransfer.setData('text/plain', id);
+        e.dataTransfer.setData('text/plain', instanceId);
         e.dataTransfer.effectAllowed = 'move';
         onDragStart?.(id);
       }}
       onDragEnd={() => {
-        onDragEnd?.(id);
+        onDragEnd?.(instanceId);
       }}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}

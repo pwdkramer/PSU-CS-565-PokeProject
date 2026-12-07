@@ -18,6 +18,7 @@ export const getPlaceholder = function generatePlaceholderCard(
       image: null,
       name: null,
       category: 'placeholder',
+      instanceId: `${idPrefix}${i}`,
     };
   });
 
@@ -45,7 +46,8 @@ export default memo(function CardContainer({
           card ?? {};
         // Deck copies have their own copyId, even when restored from the same
         // catalogue card (and therefore sharing its instanceId).
-        const cardKey = card?.copyId ?? instanceId ?? `${id ?? 'card'}-${index}`;
+        const cardKey =
+          card?.copyId ?? instanceId ?? `${id ?? 'card'}-${index}`;
 
         if (image) {
           return (
@@ -69,7 +71,15 @@ export default memo(function CardContainer({
           );
         }
 
-        return <CardSlot key={cardKey} id={id} canDrop={canDrop} onCardDrop={onCardDrop} />;
+        return (
+          <CardSlot
+            key={cardKey}
+            id={id}
+            instanceId={instanceId}
+            canDrop={canDrop}
+            onCardDrop={onCardDrop}
+          />
+        );
       })}
     </ul>
   );
