@@ -3,19 +3,16 @@ import ScrollableCardContainer from './ScrollableCardContainer';
 import BattleHistory from './BattleHistory';
 import BattleActionsPanel from './BattleActionsPanel';
 import MatchMaking from './MatchMaking.jsx';
-import { useLoaderData } from 'react-router-dom';
+import { useLoaderData, useNavigate } from 'react-router-dom';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import CARD_ANIMATIONS from '../animations/cardAnimations.js';
 import socket from '../websocket/socket.js';
 import socketEvents from '../websocket/socketEvents.js';
-import { GameContext } from '../types/gameContext.js';
 import Player from '../types/player.js';
 import { verifyEnergyRequirement, getStage } from '../types/RawCard.js';
-import {
-  checkForWeakness,
-  checkForResistance,
-} from '../helpers/damageUtils.js';
 import TurnChecklist from '../types/turnChecklist.js';
+import TurnBanner from './TurnBanner.jsx';
+import Notification from './Notification.jsx';
 
 const STARTINGHANDSIZE = 7;
 
@@ -24,10 +21,14 @@ export default function BattleArena() {
 
   const deck = data;
 
+  const navigate = useNavigate();
+
   const cardRefs = useRef(new Map());
-  const turnCheckRef = useRef(null);
+  const turnCheckRef = useRef(new TurnChecklist());
 
   const [turnBtnText, setTurnBtnText] = useState('End Turn');
+  const [turnBannerText, setTurnBannerText] = useState('Preliminary Round');
+  const [notificationText, setNotificationText] = useState(null);
   const [matchMakingStatus, setMatchMakingStatus] = useState('searching');
   const [turnCount, setTurnCount] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -95,7 +96,7 @@ export default function BattleArena() {
       setBattleActions(card.effect);
       setSelected(card);
     }
-  });
+  }, []);
   const onRetreatClickHandler = useCallback(
     (id) => {
       console.log('retreated called on', id);
@@ -107,7 +108,7 @@ export default function BattleArena() {
       if (!verifyEnergyRequirement(attachedEnergy, cost)) return;
 
       if (turnCheckRef.current && !turnCheckRef.current.retreat()) {
-        window.alert('Only 1 Retreat Allowed Per Turn');
+        setNotificationText('Only 1 Retreat Allowed Per Turn');
         return; // only 1 retreat allowed per turn
       }
     },
@@ -136,7 +137,7 @@ export default function BattleArena() {
       // verify enough energy and of correc type is attached
       if (!verifyEnergyRequirement(attachedEnergy, cost)) return;
       if (turnCheckRef.current && !turnCheckRef.current.attack()) {
-        window.alert('Nice Try! Only 1 Attack Per Turn');
+        setNotificationText('Nice Try! Only 1 Attack Per Turn');
         return;
       }
 
@@ -244,7 +245,8 @@ export default function BattleArena() {
         turnCheckRef.current &&
         !turnCheckRef.current.attachEnergy()
       ) {
-        window.alert('Only 1 Energy Attachement Allowed Per Turn');
+        console.log('setNotification');
+        setNotificationText('Only 1 Energy Attachement Allowed Per Turn');
         return; // can only attach 1 energy per turn
       }
 
@@ -318,7 +320,7 @@ export default function BattleArena() {
   const endTurnClickHandler = useCallback(() => {
     console.log('into endturnclick', selfActive[0].category);
     if (selfActive[0].category === 'placeholder') {
-      window.alert('Active Card Slot (Attacker) Cannot Be Empty!');
+      setNotificationText('Active Card Slot (Attacker) Cannot Be Empty!');
       return; // must have card in this slot
     }
 
@@ -333,7 +335,9 @@ export default function BattleArena() {
   }, [selfActive]);
   const cancelSearchHandler = useCallback(() => {
     socket.emit(socketEvents.matchMakeCancel);
-    setMatchMakingStatus('battle'); // TEMPORARY!
+    navigate('/home');
+
+    // setMatchMakingStatus('battle'); // TEMPORARY!
   }, []);
 
   useEffect(() => {
@@ -376,15 +380,20 @@ export default function BattleArena() {
       setOpponentBench(opponentContext.bench);
     });
     socket.on(socketEvents.yourTurn, (isMyTurn) => {
-      isMyTurn
-        ? setTurnBtnText('End Turn')
-        : setTurnBtnText('Awaiting Opponent');
-
       setTurnCount((prev) => prev + 1);
       if (isMyTurn) {
+        setTurnBtnText('End Turn');
+        setTurnBannerText('Your Turn');
         drawCard();
         turnCheckRef.current = new TurnChecklist();
+      } else {
+        setTurnBtnText('Awaiting Opponent');
+        setTurnBannerText('Opponent Turn');
       }
+    });
+    socket.on(socketEvents.gameover, (isWin, explanation) => {
+      const msg = isWin ? 'You Win' : 'You Lose';
+      setNotificationText(`${msg}\n${explanation}`);
     });
     socket.on(socketEvents.attack, async (myContext, theirContext, history) => {
       setSelfActive([myContext.attacker]);
@@ -567,6 +576,14 @@ export default function BattleArena() {
             id="opponentActive"
           />
           <img id="arenaIcon" src="battle-arena.jpg" />
+          <TurnBanner
+            text={turnBannerText}
+            setTurnBannerText={setTurnBannerText}
+          />
+          <Notification
+            notificationText={notificationText}
+            setNotificationText={setNotificationText}
+          />
           <button
             type="button"
             id="endTurnButton"

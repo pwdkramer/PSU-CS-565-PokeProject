@@ -744,6 +744,104 @@ a:focus-visible {
 .cardWrapper.cardSlot:hover {
   transform: none; /* override the zoom/expand behavior for empty slots */
 }
+
+.noticeContainer {
+  display: grid;
+  position: absolute;
+  z-index: 100;
+  place-items: center;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.turnBanner {
+  font-size: 3rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  padding: 10px;
+  line-height: 1;
+  background: var(--social-bg);
+  color: var(--text-h);
+  border: 4px solid var(--accent-border);
+  border-radius: 20px;
+  animation: slideTurnBanner 2s linear forwards;
+}
+
+@keyframes slideTurnBanner {
+  0% {
+    transform: translateX(100vw);
+    opacity: 0;
+  }
+  20% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  80% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-100vw);
+    opacity: 0;
+  }
+}
+
+.notification {
+  font-size: 2rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  padding: 10px;
+  line-height: 1;
+  background: var(--social-bg);
+  color: var(--text-h);
+  border: 4px solid var(--accent-border);
+  border-radius: 20px;
+  animation: notificationAnimation 2s linear forwards;
+}
+
+@keyframes notificationAnimation {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.gameOverNotification {
+  font-size: 2rem;
+  font-weight: bold;
+  text-transform: uppercase;
+  padding: 10px;
+  line-height: 1;
+  background: var(--social-bg);
+  color: var(--text-h);
+  border: 4px solid var(--accent-border);
+  border-radius: 20px;
+  white-space: pre-line;
+  text-align: center;
+  animation: gameOverAnimation 2s linear forwards;
+}
+
+@keyframes gameOverAnimation {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+  }
+}
 /* ===== End Battle Arena Specific */
 
 /* Match Making Wait Screen UI */

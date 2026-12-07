@@ -13,6 +13,7 @@ import DB from './database/poke-tcg-db.js';
 import { installAuth } from './auth.js';
 import { installDeckRoutes } from './decks.js';
 import { installApiResponses } from './api-responses.js';
+import { getStage } from './types/RawCard.js';
 
 // footer reference: <a target="_blank" href="https://icons8.com/icon/8gTxcIoC22Bp/pokemonball">Pokemonball</a> icon by <a target="_blank" href="https://icons8.com">Icons8</a>
 // <a target="_blank" href="https://icons8.com/icon/45657/up-arrow">Up Arrow</a> icon by <a target="_blank" href="https://icons8.com">Icons8</a>
@@ -22,6 +23,7 @@ import { installApiResponses } from './api-responses.js';
 // turns our ES6 does not natively support __dirname so:
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 const io = new Server(server);
 const port = process.env.PORT || 5001;
@@ -278,11 +280,63 @@ io.on('connection', (socket) => {
     ACTIVEBATTLES.set(battleId, gameContext); // store state
 
     if (newTurn >= 2) {
-      io.to(gameContext.currentPlayer).emit(socketEvents.yourTurn, true);
-      io.to(gameContext.nextPlayer).emit(socketEvents.yourTurn, false);
+      // check for game over option 1) current player is out of cards to draw from
+      if (gameContext.player.deck.length === 0) {
+        // then out of cards
+        io.to(gameContext.currentPlayer).emit(
+          socketEvents.gameover,
+          false,
+          'You Are Out Of Cards',
+        ); // win?, explanation
+        io.to(gameContext.nextPlayer).emit(
+          socketEvents.gameover,
+          true,
+          'Opponent Out Of Cards',
+        );
+      }
+      // check for game over option 2) current player pokemon is knocked out and cannot replace after drawing a card (which renders in the socketEvents.yourTurn emit above)
+      else if (
+        !gameContext.player.active ||
+        gameContext.player.active.category === 'placeholder' ||
+        gameContext.player.active.hp <= 0
+      ) {
+        const benchCount = gameContext.player.bench.reduce((acc, card) => {
+          if (card.category === 'Pokemon' && getStage(card) === 0)
+            return acc + 1;
+          return acc;
+        }, 0);
+        const handCount = gameContext.player.hand.reduce((acc, card) => {
+          if (card.category === 'Pokemon' && getStage(card) === 0)
+            return acc + 1;
+          return acc;
+        }, 0);
+
+        const nextDraw = gameContext.player.deck[0];
+        const isNextDrawOk = Number(
+          nextDraw.category === 'Pokemon' && getStage(nextDraw) === 0,
+        );
+
+        if (benchCount + handCount + isNextDrawOk === 0) {
+          // then game over optoin 2) palyer cannot play a pokemon card
+          io.to(gameContext.currentPlayer).emit(
+            socketEvents.gameover,
+            false,
+            'You Cannot Play A Pokemon',
+          ); // win?, explanation
+          io.to(gameContext.nextPlayer).emit(
+            socketEvents.gameover,
+            true,
+            'Opponent Cannot Play A Pokemon',
+          );
+        }
+      } else {
+        io.to(gameContext.currentPlayer).emit(socketEvents.yourTurn, true);
+        io.to(gameContext.nextPlayer).emit(socketEvents.yourTurn, false);
+      }
     }
   });
   socket.on(socketEvents.attack, async (playerJson, attackJson) => {
+    // playerJson attacks with playerJson.selected pokemon using attackJson
     const [battleId, gameContext] = getBattle(socket);
     if (!battleId) return;
     if (!gameContext) return;
