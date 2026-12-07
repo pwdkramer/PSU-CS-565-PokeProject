@@ -293,9 +293,11 @@ io.on('connection', (socket) => {
           true,
           'Opponent Out Of Cards',
         );
+
+        return;
       }
       // check for game over option 2) current player pokemon is knocked out and cannot replace after drawing a card (which renders in the socketEvents.yourTurn emit above)
-      else if (
+      if (
         !gameContext.player.active ||
         gameContext.player.active.category === 'placeholder' ||
         gameContext.player.active.hp <= 0
@@ -328,11 +330,13 @@ io.on('connection', (socket) => {
             true,
             'Opponent Cannot Play A Pokemon',
           );
+
+          return;
         }
-      } else {
-        io.to(gameContext.currentPlayer).emit(socketEvents.yourTurn, true);
-        io.to(gameContext.nextPlayer).emit(socketEvents.yourTurn, false);
       }
+
+      io.to(gameContext.currentPlayer).emit(socketEvents.yourTurn, true);
+      io.to(gameContext.nextPlayer).emit(socketEvents.yourTurn, false);
     }
   });
   socket.on(socketEvents.attack, async (playerJson, attackJson) => {
