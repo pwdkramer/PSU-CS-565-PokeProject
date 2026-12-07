@@ -23,6 +23,7 @@ import { getStage } from './types/RawCard.js';
 // turns our ES6 does not natively support __dirname so:
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 const io = new Server(server);
 const port = process.env.PORT || 5001;
