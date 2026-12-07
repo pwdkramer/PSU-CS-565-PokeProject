@@ -196,23 +196,27 @@ export default function BattleArena() {
       let nextActive = selfActive;
       let nextBench = selfBench;
 
-      const hand = nextHand.find((card) => card.id === movingId);
-      const active = nextActive.find((card) => card.id === movingId);
-      const bench = nextBench.find((card) => card.id === movingId);
+      const hand = nextHand.find((card) => card.instanceId === movingId);
+      const active = nextActive.find((card) => card.instanceId === movingId);
+      const bench = nextBench.find((card) => card.instanceId === movingId);
       const movingCard = hand ?? active ?? bench;
 
       if (!movingCard) return;
 
-      const replacedActive = nextActive.find((card) => card.id === replacedId);
-      const replacedBench = nextBench.find((card) => card.id === replacedId);
-      const replaceCard = replacedActive ?? replacedBench;
+      const replacedActive = nextActive.find(
+        (card) => card.instanceId === replacedId,
+      );
+      const replacedBench = nextBench.find(
+        (card) => card.instanceId === replacedId,
+      );
 
+      const replaceCard = replacedActive ?? replacedBench;
       if (!replaceCard) return;
 
       // prevent dropping on self
-      if (hand && hand.id === replacedId) return;
-      if (active && active.id === replacedId) return;
-      if (bench && bench.id === replacedId) return;
+      if (hand && hand.instanceId === replacedId) return;
+      if (active && active.instanceId === replacedId) return;
+      if (bench && bench.instanceId === replacedId) return;
 
       const movingCardType = movingCard.category;
       const replacedCardType = replaceCard.category;
@@ -247,7 +251,7 @@ export default function BattleArena() {
       if (hand) {
         // remove moving card from correct place
         // hand gets smaller
-        nextHand = selfHand.filter((card) => card.id !== movingId);
+        nextHand = selfHand.filter((card) => card.instanceId !== movingId);
       } else if (active) {
         const movingIndex = selfActive.indexOf(active);
         const temp = getPlaceholder(1, 'selfActive')[0];
@@ -279,14 +283,14 @@ export default function BattleArena() {
         movingCard.attachedEnergy.push(...replaceCard.attachedEnergy);
 
         nextActive = nextActive.map((card) => {
-          if (card.id === replacedId) {
+          if (card.instanceId === replacedId) {
             return movingCard;
           }
           return card;
         });
 
         nextBench = nextBench.map((card) => {
-          if (card.id === replacedId) {
+          if (card.instanceId === replacedId) {
             return movingCard;
           }
           return card;
@@ -383,8 +387,6 @@ export default function BattleArena() {
       }
     });
     socket.on(socketEvents.attack, async (myContext, theirContext, history) => {
-      console.log(history);
-
       setSelfActive([myContext.attacker]);
       setSelfBench(myContext.bench);
       setOpponentActive([theirContext.attacker]);

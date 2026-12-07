@@ -1,5 +1,3 @@
-import { getStage } from '../types/RawCard.js';
-
 export const DECK_SIZE = 60;
 export const MAX_CARD_COPIES = 4;
 
@@ -7,7 +5,9 @@ export function getDeckValidation(deck) {
   const copiesByName = new Map();
   const overLimitNames = [];
 
-  for (const { name, category, energyType } of deck) {
+  for (const card of deck) {
+    const { name, energyType } = card;
+    const category = card.identification?.category ?? card.category;
     if (category === 'Energy' && energyType === 'Normal') continue;
 
     const count = (copiesByName.get(name) ?? 0) + 1;
@@ -20,8 +20,15 @@ export function getDeckValidation(deck) {
   return {
     hasCorrectSize: deck.length === DECK_SIZE,
     hasBasicPokemon: deck.some((card) => {
-      console.log(card.category, card.stage);
-      return card.category === 'Pokemon' && getStage(card) === 0;
+      const category = card.identification?.category ?? card.category;
+      if (category !== 'Pokemon') return false;
+
+      // API/buildRawCard cards use a flat stage string; older stored/test
+      // objects used an evolveFrom object with a numeric stage.
+      const evolveStage = card.evolveFrom?.stage;
+      if (evolveStage === 0 || evolveStage === 'Basic') return true;
+      const stage = card.stage;
+      return stage === 0 || stage === 'Basic';
     }),
     overLimitNames,
   };

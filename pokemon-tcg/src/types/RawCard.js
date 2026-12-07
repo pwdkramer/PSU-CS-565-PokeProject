@@ -61,10 +61,10 @@ class BaseCard {
       image: this.image,
       localId: this.localId,
       rarity: this.rarity,
-      instanceId: this.instanceId,
+      //instanceId: this.instanceId,
     } = rawData);
 
-    this.instanceId ??= crypto.randomUUID();
+    this.instanceId = crypto.randomUUID();
   }
 
   isPokemonCard() {

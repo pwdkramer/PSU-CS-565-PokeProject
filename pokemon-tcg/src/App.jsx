@@ -23,18 +23,12 @@ const getEndpoint = (dataType) => {
       return '/api/cardimgs';
     case 'deckbuild':
       return '/api/deck';
-    case 'battleArena':
-      return '/api/battle';
+    case 'decks':
+      return '/api/decks';
   }
 };
 
 const parseData = async function parseAnyRawHttpData(dataType, data) {
-  if (dataType === 'battleArena') {
-    const [shuffleCount, shuffled] = await shuffle(data, true);
-
-    return shuffled.map((card) => buildRawCard(card));
-  }
-
   if (dataType === 'deckbuild') {
     return data.map((card) => buildRawCard(card));
   }
@@ -73,6 +67,68 @@ const fetchCards = async function fetchCards(dataType) {
   }
 };
 
+async function loadDeckBuilder() {
+  await requireUser();
+  const [cards, decks] = await Promise.all([
+    fetchCards('deckbuild'),
+    fetchCards('decks'),
+  ]);
+  if (cards.error) return cards;
+  if (decks.error) return decks;
+  const knownIds = new Set(
+    cards.data.map((card) => card.identification?.id ?? card.id),
+  );
+  if (
+    Object.values(decks.data).some((ids) => ids.some((id) => !knownIds.has(id)))
+  ) {
+    return {
+      data: null,
+      error:
+        'A saved deck contains cards unavailable in the current catalogue.',
+    };
+  }
+  return { ...cards, decks: decks.data };
+}
+
+async function loadBattleArena() {
+  await requireUser();
+  const [catalogue, savedDecks] = await Promise.all([
+    fetchCards('deckbuild'),
+    fetchCards('decks'),
+  ]);
+  if (catalogue.error) return catalogue;
+  if (savedDecks.error) return savedDecks;
+
+  const selectedIds = savedDecks.data.deck1;
+  if (!Array.isArray(selectedIds) || selectedIds.length !== 60) {
+    return {
+      data: null,
+      error:
+        'Save a complete 60-card deck in Deck 1 before entering the battle arena.',
+    };
+  }
+
+  const cardsById = new Map(
+    catalogue.data.map((card) => [card.identification?.id ?? card.id, card]),
+  );
+  const deck = selectedIds.map((id, index) => {
+    const card = buildRawCard(cardsById.get(id));
+    return card
+      ? { ...card, instanceId: `${card.instanceId ?? id}-${index}` }
+      : null;
+  });
+  if (deck.some((card) => !card)) {
+    return {
+      data: null,
+      error:
+        'Deck 1 contains cards missing from the current catalogue. Open the deck builder and save it again.',
+    };
+  }
+
+  const [, shuffled] = await shuffle(deck, true);
+  return { data: shuffled, error: null };
+}
+
 // reactrouter's way of handling routes. See https://reactrouter.com/start/data/routing
 // loaders get called by react framework when page requested
 const router = createBrowserRouter([
@@ -109,10 +165,9 @@ const router = createBrowserRouter([
       {
         path: 'deckbuild',
         Component: Deckbuild,
-        loader: async () => {
-          await requireUser();
-          return fetchCards('deckbuild');
-        },
+        // Load the catalogue and saved deck slots together. The simpler
+        // catalogue-only loader dropped persisted decks after the main merge.
+        loader: loadDeckBuilder,
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {
@@ -122,10 +177,7 @@ const router = createBrowserRouter([
       {
         path: 'battleArena',
         Component: BattleArena,
-        loader: async () => {
-          await requireUser();
-          return fetchCards('battleArena');
-        },
+        loader: loadBattleArena,
         // this is supposed to render during loading events.
         // See https://reactrouter.com/start/framework/route-module#hydratefallback
         HydrateFallback: () => {

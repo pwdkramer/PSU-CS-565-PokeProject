@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, createHash } from 'node:crypto';
+import { hashPassword, verifyPassword } from '../passwords.js';
 
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 
@@ -25,17 +26,17 @@ export class Decks {
   deck3 = [];
 
   constructor(deck1 = [], deck2 = [], deck3 = []) {
-    if (!Array.isArray(deck1)) this.deck1 = JSON.parse(deck1);
+    if (!Array.isArray(deck1)) this.deck1 = JSON.parse(deck1 ?? '[]');
     else {
       this.deck1 = deck1;
     }
 
-    if (!Array.isArray(deck2)) this.deck2 = JSON.parse(deck2);
+    if (!Array.isArray(deck2)) this.deck2 = JSON.parse(deck2 ?? '[]');
     else {
       this.deck2 = deck2;
     }
 
-    if (!Array.isArray(deck3)) this.deck3 = JSON.parse(deck3);
+    if (!Array.isArray(deck3)) this.deck3 = JSON.parse(deck3 ?? '[]');
     else {
       this.deck3 = deck3;
     }
@@ -56,7 +57,8 @@ export default class DB {
     this.database.exec(`
       CREATE TABLE IF NOT EXISTS credentials (
         user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-        password TEXT
+        salt TEXT NOT NULL,
+        password_hash TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
@@ -93,10 +95,12 @@ export default class DB {
     }
 
     const ret = this.database
-      .prepare('SELECT users.*, credentials.password FROM users JOIN credentials ON user_id = users.id WHERE username=?')
+      .prepare('SELECT users.*, credentials.salt, credentials.password_hash FROM users JOIN credentials ON user_id = users.id WHERE username=?')
       .get(username);
 
-    if (!ret || ret.password !== password) {
+    // Derive a password even for missing users to reduce timing differences.
+    const matches = verifyPassword(password, ret?.salt, ret?.password_hash);
+    if (!ret || !matches) {
       return false;
     }
 
@@ -109,6 +113,7 @@ export default class DB {
         return false;
       }
 
+      const { salt, passwordHash } = hashPassword(password);
       this.database.exec('BEGIN');
       try {
         const res = this.database
@@ -116,8 +121,8 @@ export default class DB {
           'INSERT INTO users (username, wins, losses) VALUES (?, 0, 0)',
         )
         .run(username);
-        this.database.prepare('INSERT INTO credentials (user_id, password) VALUES (?, ?)')
-          .run(res.lastInsertRowid, password);
+        this.database.prepare('INSERT INTO credentials (user_id, salt, password_hash) VALUES (?, ?, ?)')
+          .run(res.lastInsertRowid, salt, passwordHash);
         this.database.exec('COMMIT');
         return new User(res.lastInsertRowid, username, 0, 0);
       } catch (error) {
@@ -133,10 +138,11 @@ export default class DB {
     if (!this.isValidUsername(username) || !this.isValidPassword(password)) return false;
     const user = this.database.prepare('SELECT id FROM users WHERE username = ?').get(username);
     if (!user) return false;
+    const { salt, passwordHash } = hashPassword(password);
     this.database.exec('BEGIN');
     try {
-      const result = this.database.prepare('UPDATE credentials SET password = ? WHERE user_id = ?')
-        .run(password, user.id);
+      const result = this.database.prepare('UPDATE credentials SET salt = ?, password_hash = ? WHERE user_id = ?')
+        .run(salt, passwordHash, user.id);
       if (result.changes !== 1) {
         this.database.exec('ROLLBACK');
         return false;
@@ -174,7 +180,9 @@ export default class DB {
     // deckIndex should be 1 | 2 | 3
     // deck should be array of card ids
 
-    if (deckIndex <= 0 || deckIndex > 3) {
+    if (!Number.isInteger(deckIndex) || deckIndex < 1 || deckIndex > 3 ||
+        !Array.isArray(deck) || deck.length !== DECKSIZE ||
+        deck.some((id) => typeof id !== 'string' || id.length === 0)) {
       return false;
     }
 

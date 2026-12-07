@@ -18,6 +18,7 @@ export const getPlaceholder = function generatePlaceholderCard(
       image: null,
       name: null,
       category: 'placeholder',
+      instanceId: `${idPrefix}${i}`,
     };
   });
 
@@ -40,34 +41,45 @@ export default memo(function CardContainer({
 
   return (
     <ul id={id} className={classes}>
-      {cards.map((card) => {
+      {cards.map((card, index) => {
         const { id, image, name, instanceId, damageCounters, statuses } =
           card ?? {};
+        // Deck copies have their own copyId, even when restored from the same
+        // catalogue card (and therefore sharing its instanceId).
+        const cardKey =
+          card?.copyId ?? instanceId ?? `${id ?? 'card'}-${index}`;
 
-        {
-          if (image) {
-            return (
-              <Card
-                id={id}
-                instanceId={instanceId}
-                image={image}
-                name={name}
-                highres={true}
-                selected={selectedCardId === id}
-                registerCardRef={registerCardRef}
-                onClick={onCardClick ? () => onCardClick(card) : undefined}
-                actionLabel={actionLabel}
-                draggable={draggable}
-                canDrop={canDrop}
-                onCardDrop={onCardDrop}
-                damageCounters={damageCounters}
-                statusEffects={statuses}
-              />
-            );
-          }
-
-          return <CardSlot id={id} canDrop={canDrop} onCardDrop={onCardDrop} />;
+        if (image) {
+          return (
+            <Card
+              key={cardKey}
+              id={id}
+              instanceId={instanceId}
+              image={image}
+              name={name}
+              highres={true}
+              selected={selectedCardId === id}
+              registerCardRef={registerCardRef}
+              onClick={onCardClick ? () => onCardClick(card) : undefined}
+              actionLabel={actionLabel}
+              draggable={draggable}
+              canDrop={canDrop}
+              onCardDrop={onCardDrop}
+              damageCounters={damageCounters}
+              statusEffects={statuses}
+            />
+          );
         }
+
+        return (
+          <CardSlot
+            key={cardKey}
+            id={id}
+            instanceId={instanceId}
+            canDrop={canDrop}
+            onCardDrop={onCardDrop}
+          />
+        );
       })}
     </ul>
   );

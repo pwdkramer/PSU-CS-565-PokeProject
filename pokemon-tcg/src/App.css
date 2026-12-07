@@ -817,6 +817,11 @@ a:focus-visible {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* Keep the deck list readable without a hovered card covering its neighbors. */
+.deck-builder-contents .cardWrapper:hover {
+  transform: scale(1.15);
+}
+
 .card-button:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: -3px;
