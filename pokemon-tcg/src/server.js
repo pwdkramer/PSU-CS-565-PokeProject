@@ -303,8 +303,7 @@ io.on('connection', (socket) => {
         gameContext.player.active.hp <= 0
       ) {
         const benchCount = gameContext.player.bench.reduce((acc, card) => {
-          if (card.category === 'Pokemon' && getStage(card) === 0)
-            return acc + 1;
+          if (card.category === 'Pokemon') return acc + 1;
           return acc;
         }, 0);
         const handCount = gameContext.player.hand.reduce((acc, card) => {
