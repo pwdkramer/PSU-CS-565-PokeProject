@@ -59,6 +59,7 @@ The server defaults to host on `localhost:5001` and all routes off that domain w
 2. Pokemon abilities
 3. Custom Pokemon attacks
 4. Win / loss tracking
+5. Mobile Layout
 
 ## Legal Disclaimer
 
